@@ -1,0 +1,487 @@
+/* ==========================================================================
+   Design Tokens & Theme Palette
+   Pitch-black background with vibrant neon rose/pink luminescence
+   ========================================================================== */
+:root {
+  --bg-pitch: #050505;
+  --pink-core: #ff0a78;
+  --pink-bright: #ff4d94;
+  --pink-soft: #ff80b3;
+  --pink-blush: #ffb3d1;
+  --white-tint: #fff2f7;
+
+  /* Fluid sizing for the centerpiece heart */
+  --heart-size: clamp(190px, 34vmin, 310px);
+  --heart-gap: clamp(16px, 2.8vmin, 30px);
+
+  /* Dynamic reactive variables updated at 60fps from script.js */
+  --audio-glow: 0;
+  --beat-scale: 1;
+}
+
+/* ==========================================================================
+   Reset & Base Setup
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-pitch);
+  color: var(--white-tint);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ==========================================================================
+   Full-Viewport Background Canvas & Atmospheric Vignette
+   ========================================================================== */
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ambient-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 10, 120, 0.14) 0%,
+      rgba(255, 10, 120, 0.05) 26%,
+      rgba(5, 5, 5, 0) 58%
+    ),
+    radial-gradient(
+      ellipse at 50% 50%,
+      rgba(5, 5, 5, 0) 45%,
+      rgba(5, 5, 5, 0.85) 100%
+    );
+}
+
+/* ==========================================================================
+   Main Stage
+   ========================================================================== */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Centerpiece Heart — Locked at Exact Viewport Center (50%, 50%)
+   ========================================================================== */
+.heart-wrapper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--heart-size);
+  height: calc(var(--heart-size) * 0.92);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  border-radius: 50%;
+}
+
+/* Subtle accessible keyboard focus ring */
+.heart-wrapper:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 179, 209, 0.7), 0 0 28px rgba(255, 10, 120, 0.55);
+}
+
+/* Ambient pulsing neon aura behind the sculpted heart */
+.heart-aura {
+  position: absolute;
+  inset: -26%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 10, 120, 0.58) 0%,
+    rgba(255, 77, 148, 0.28) 32%,
+    rgba(255, 128, 179, 0.08) 54%,
+    rgba(5, 5, 5, 0) 72%
+  );
+  filter: blur(22px);
+  opacity: calc(0.68 + var(--audio-glow) * 0.32);
+  transform: scale(calc(0.96 + (var(--beat-scale) - 1) * 1.45 + var(--audio-glow) * 0.14));
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* Animated heart container synced on compositor via transform */
+.heart-beat {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform: scale(var(--beat-scale));
+  transform-origin: center center;
+  will-change: transform;
+  /* Layered 3D neon rose drop shadow */
+  filter:
+    drop-shadow(0 0 18px rgba(255, 10, 120, 0.78))
+    drop-shadow(0 0 42px rgba(255, 77, 148, 0.52))
+    drop-shadow(0 18px 36px rgba(0, 0, 0, 0.85));
+}
+
+.heart-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+/* Crisp glowing uppercase letter "A" centered inside the heart cavity */
+.heart-letter {
+  position: absolute;
+  /* Optical centering inside the heart's widest belly (slightly above geometric bottom) */
+  top: 47%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: calc(var(--heart-size) * 0.38);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #fff6fa;
+  text-shadow:
+    0 0 8px rgba(255, 255, 255, 0.95),
+    0 0 18px rgba(255, 179, 209, 0.92),
+    0 0 34px rgba(255, 77, 148, 0.88),
+    0 0 58px rgba(255, 10, 120, 0.72),
+    0 4px 10px rgba(74, 0, 32, 0.55);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ==========================================================================
+   Sequential Typography Directly Beneath the Heart
+   Anchored relative to center so the heart never shifts vertically
+   ========================================================================== */
+.love-text {
+  position: absolute;
+  top: calc(50% + var(--heart-size) * 0.46 + var(--heart-gap));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 680px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 0.8vmin, 10px);
+  text-align: center;
+  pointer-events: none;
+}
+
+.love-line {
+  font-family: 'Great Vibes', cursive;
+  font-weight: 400;
+  line-height: 1.18;
+  will-change: opacity, transform;
+}
+
+/* Line 1: "I love you" — appears smoothly first */
+.line-one {
+  font-size: clamp(2.4rem, 7.2vmin, 4.4rem);
+  color: #ffe3ef;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 0 10px rgba(255, 255, 255, 0.65),
+    0 0 22px rgba(255, 128, 179, 0.82),
+    0 0 42px rgba(255, 77, 148, 0.68),
+    0 0 70px rgba(255, 10, 120, 0.52);
+
+  /* Final visible state by default for reduced-motion safety */
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Line 2: "and i still love" — revealed after 2.3s dramatic pause with softer glow */
+.line-two {
+  font-size: clamp(1.75rem, 5vmin, 3.05rem);
+  color: #ffc8de;
+  letter-spacing: 0.025em;
+  text-shadow:
+    0 0 8px rgba(255, 179, 209, 0.62),
+    0 0 20px rgba(255, 77, 148, 0.5),
+    0 0 38px rgba(255, 10, 120, 0.34);
+
+  /* Final visible state by default for reduced-motion safety */
+  opacity: 0.92;
+  transform: translateY(0);
+}
+
+/* Opt in to the dramatic sequential reveal animation when motion is allowed */
+@media (prefers-reduced-motion: no-preference) {
+  .line-one {
+    opacity: 0;
+    transform: translateY(20px);
+    animation:
+      revealLineOne 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.7s forwards,
+      neonBreatheStrong 4.2s ease-in-out 2.2s infinite;
+  }
+
+  /* Line 1 finishes at 0.7s + 1.45s = 2.15s.
+     Line 2 begins at 4.45s -> exact 2.3s dramatic pause! */
+  .line-two {
+    opacity: 0;
+    transform: translateY(18px);
+    animation:
+      revealLineTwo 1.55s cubic-bezier(0.22, 1, 0.36, 1) 4.45s forwards,
+      neonBreatheSoft 4.6s ease-in-out 6.1s infinite;
+  }
+}
+
+@keyframes revealLineOne {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes revealLineTwo {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes neonBreatheStrong {
+  0%, 100% {
+    opacity: 0.96;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes neonBreatheSoft {
+  0%, 100% {
+    opacity: 0.84;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+/* ==========================================================================
+   Subtle Sound Cue (Bottom-Left / Bottom-Center on Mobile)
+   ========================================================================== */
+.sound-hint {
+  position: fixed;
+  bottom: max(22px, env(safe-area-inset-bottom, 22px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 179, 209, 0.72);
+  text-shadow: 0 0 12px rgba(255, 10, 120, 0.55);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.sound-hint.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sound-hint:not(.is-hidden) {
+    animation: hintPulse 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes hintPulse {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* ==========================================================================
+   Floating Minimalist Neon Pink Mute / Unmute Button (Bottom-Right)
+   ========================================================================== */
+.audio-toggle {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right, 20px));
+  bottom: max(20px, env(safe-area-inset-bottom, 20px));
+  z-index: 20;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 128, 179, 0.48);
+  background: rgba(18, 4, 12, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--pink-blush);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  box-shadow:
+    0 0 14px rgba(255, 10, 120, 0.35),
+    inset 0 0 12px rgba(255, 77, 148, 0.16);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    color 0.25s ease;
+}
+
+.audio-toggle:hover {
+  color: #fff6fa;
+  border-color: rgba(255, 179, 209, 0.85);
+  transform: scale(1.07);
+  box-shadow:
+    0 0 22px rgba(255, 10, 120, 0.62),
+    inset 0 0 16px rgba(255, 77, 148, 0.28);
+}
+
+.audio-toggle:active {
+  transform: scale(0.95);
+}
+
+.audio-toggle:focus-visible {
+  box-shadow:
+    0 0 0 3px rgba(255, 179, 209, 0.78),
+    0 0 22px rgba(255, 10, 120, 0.62);
+}
+
+/* Pulse glow ring when music is actively playing */
+.audio-toggle.is-playing {
+  border-color: rgba(255, 77, 148, 0.85);
+  color: #ffe6f0;
+  box-shadow:
+    0 0 20px rgba(255, 10, 120, 0.65),
+    0 0 38px rgba(255, 77, 148, 0.32),
+    inset 0 0 14px rgba(255, 128, 179, 0.26);
+}
+
+.audio-icon {
+  width: 21px;
+  height: 21px;
+  display: block;
+  filter: drop-shadow(0 0 6px rgba(255, 77, 148, 0.7));
+}
+
+/* Toggle speaker SVG icons strictly by playback state */
+.audio-toggle .icon-sound-on {
+  display: none;
+}
+
+.audio-toggle .icon-sound-off {
+  display: block;
+}
+
+.audio-toggle.is-playing .icon-sound-on {
+  display: block;
+}
+
+.audio-toggle.is-playing .icon-sound-off {
+  display: none;
+}
+
+/* Subtle animated sound waves inside the icon when playing */
+@media (prefers-reduced-motion: no-preference) {
+  .audio-toggle.is-playing .wave-1 {
+    animation: soundWave 1.4s ease-in-out infinite;
+  }
+
+  .audio-toggle.is-playing .wave-2 {
+    animation: soundWave 1.4s ease-in-out 0.25s infinite;
+  }
+}
+
+@keyframes soundWave {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Brief error shake/flash if music.mp3 isn't present */
+.audio-toggle.is-unavailable {
+  border-color: rgba(255, 128, 179, 0.35);
+  opacity: 0.72;
+}
+
+/* ==========================================================================
+   Responsive Adjustments for Compact / Landscape Viewports
+   ========================================================================== */
+@media (max-height: 540px) {
+  :root {
+    --heart-size: clamp(130px, 38vmin, 195px);
+    --heart-gap: 10px;
+  }
+
+  .line-one {
+    font-size: clamp(1.85rem, 6.5vmin, 2.7rem);
+  }
+
+  .line-two {
+    font-size: clamp(1.35rem, 4.6vmin, 1.95rem);
+  }
+
+  .sound-hint {
+    bottom: 12px;
+    font-size: 0.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --heart-size: clamp(180px, 52vw, 240px);
+  }
+
+  .audio-toggle {
+    width: 44px;
+    height: 44px;
+    right: max(16px, env(safe-area-inset-right, 16px));
+    bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  }
+}
