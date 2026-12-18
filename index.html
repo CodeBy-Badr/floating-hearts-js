@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <title>A — I love you</title>
+  <meta name="description" content="An interactive glowing rose-pink heart animation with floating particles, sequential typography, and synchronized background music." />
+
+  <!-- Aesthetic Google Fonts: Great Vibes (handwritten script) & Cinzel Decorative / Cormorant Garamond (elegant calligraphic serif for 'A') -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Great+Vibes&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-viewport background Canvas: floating mini hearts, stardust, energy ripples, sparkle trail & click bursts -->
+  <canvas id="scene-canvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle radial atmospheric glow behind the heart -->
+  <div class="ambient-vignette" aria-hidden="true"></div>
+
+  <!-- Main Stage -->
+  <main class="stage" aria-label="Glowing beating heart with letter A">
+    <!-- Centerpiece Heart (locked at exact viewport center) -->
+    <div
+      id="heart-wrapper"
+      class="heart-wrapper"
+      role="button"
+      tabindex="0"
+      aria-label="Glowing beating heart with the letter A. Activate to pulse and burst hearts."
+    >
+      <!-- Ambient audio-reactive glow halo -->
+      <div class="heart-aura" aria-hidden="true"></div>
+
+      <!-- 3D Sculpted Rose-Pink Heart SVG -->
+      <div id="heart-beat" class="heart-beat">
+        <svg
+          class="heart-svg"
+          viewBox="0 0 240 220"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <defs>
+            <!-- Primary deep 3D velvet-neon gradient -->
+            <radialGradient id="heart-body-grad" cx="38%" cy="28%" r="78%" fx="34%" fy="24%">
+              <stop offset="0%" stop-color="#ffd6e7" />
+              <stop offset="16%" stop-color="#ff80b3" />
+              <stop offset="44%" stop-color="#ff2e86" />
+              <stop offset="76%" stop-color="#d4005c" />
+              <stop offset="100%" stop-color="#5c0029" />
+            </radialGradient>
+
+            <!-- Soft top-right rim light for spherical depth -->
+            <radialGradient id="heart-rim-grad" cx="72%" cy="68%" r="55%">
+              <stop offset="0%" stop-color="#ff80b3" stop-opacity="0.45" />
+              <stop offset="55%" stop-color="#ff0a78" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#ff0a78" stop-opacity="0" />
+            </radialGradient>
+
+            <!-- Glossy 3D specular highlight on upper lobes -->
+            <linearGradient id="heart-specular-left" x1="0%" y1="0%" x2="80%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+              <stop offset="45%" stop-color="#ffb3d1" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#ff4d94" stop-opacity="0" />
+            </linearGradient>
+
+            <linearGradient id="heart-specular-right" x1="100%" y1="0%" x2="20%" y2="100%">
+              <stop offset="0%" stop-color="#ffe6f0" stop-opacity="0.38" />
+              <stop offset="60%" stop-color="#ff80b3" stop-opacity="0.08" />
+              <stop offset="100%" stop-color="#ff0a78" stop-opacity="0" />
+            </linearGradient>
+
+            <!-- Subtle inner bevel stroke -->
+            <linearGradient id="heart-stroke-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#ffd1e6" stop-opacity="0.95" />
+              <stop offset="50%" stop-color="#ff4d94" stop-opacity="0.85" />
+              <stop offset="100%" stop-color="#ff0a78" stop-opacity="0.9" />
+            </linearGradient>
+
+            <!-- Soft dark inner crease shadow under upper center cleft -->
+            <radialGradient id="heart-depth-core" cx="50%" cy="54%" r="48%">
+              <stop offset="0%" stop-color="#ff4d94" stop-opacity="0.25" />
+              <stop offset="70%" stop-color="#8a003a" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#2b0014" stop-opacity="0.55" />
+            </radialGradient>
+
+            <!-- Inner glow clip path -->
+            <clipPath id="heart-clip">
+              <path d="M120 202 C 118 202, 22 142, 22 72 C 22 34, 52 14, 82 14 C 101 14, 113 24, 120 39 C 127 24, 139 14, 158 14 C 188 14, 218 34, 218 72 C 218 142, 122 202, 120 202 Z" />
+            </clipPath>
+
+            <!-- Soft inner highlight blur -->
+            <filter id="soft-blur" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="5" />
+            </filter>
+          </defs>
+
+          <!-- Outer neon rim bloom layer (crisp silhouette) -->
+          <path
+            class="heart-outer-glow"
+            d="M120 202 C 118 202, 22 142, 22 72 C 22 34, 52 14, 82 14 C 101 14, 113 24, 120 39 C 127 24, 139 14, 158 14 C 188 14, 218 34, 218 72 C 218 142, 122 202, 120 202 Z"
+            fill="#ff0a78"
+            opacity="0.35"
+            filter="url(#soft-blur)"
+          />
+
+          <!-- Main sculpted 3D heart body -->
+          <g clip-path="url(#heart-clip)">
+            <path
+              d="M120 202 C 118 202, 22 142, 22 72 C 22 34, 52 14, 82 14 C 101 14, 113 24, 120 39 C 127 24, 139 14, 158 14 C 188 14, 218 34, 218 72 C 218 142, 122 202, 120 202 Z"
+              fill="url(#heart-body-grad)"
+            />
+
+            <!-- Ambient bounce rim light -->
+            <ellipse cx="152" cy="148" rx="88" ry="66" fill="url(#heart-rim-grad)" />
+
+            <!-- Inner sculptural depth vignette -->
+            <path
+              d="M120 202 C 118 202, 22 142, 22 72 C 22 34, 52 14, 82 14 C 101 14, 113 24, 120 39 C 127 24, 139 14, 158 14 C 188 14, 218 34, 218 72 C 218 142, 122 202, 120 202 Z"
+              fill="url(#heart-depth-core)"
+            />
+
+            <!-- Soft specular cushion on left lobe -->
+            <path
+              d="M42 74 C 38 42, 62 24, 84 26 C 95 27, 102 33, 104 42 C 92 40, 74 44, 62 59 C 54 69, 50 82, 49 92 C 45 88, 43 82, 42 74 Z"
+              fill="url(#heart-specular-left)"
+              filter="url(#soft-blur)"
+            />
+
+            <!-- Crisp glass gleam highlight on left lobe -->
+            <path
+              d="M52 63 C 51 44, 66 32, 81 33 C 86 33, 89 35, 86 38 C 72 41, 61 52, 57 67 C 55 71, 52 68, 52 63 Z"
+              fill="#ffffff"
+              opacity="0.58"
+            />
+
+            <!-- Subtle pinpoint catchlight -->
+            <circle cx="94" cy="39" r="3.5" fill="#ffffff" opacity="0.7" />
+
+            <!-- Secondary subtle glossy arc on right lobe -->
+            <path
+              d="M158 28 C 178 27, 196 41, 198 63 C 199 70, 195 72, 192 67 C 186 50, 174 39, 157 36 C 152 35, 153 28, 158 28 Z"
+              fill="url(#heart-specular-right)"
+            />
+
+            <!-- Delicate glowing bottom-edge bounce light -->
+            <path
+              d="M84 166 C 102 184, 118 194, 120 194 C 122 194, 140 183, 159 164"
+              fill="none"
+              stroke="#ffb3d1"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              opacity="0.32"
+              filter="url(#soft-blur)"
+            />
+          </g>
+
+          <!-- Fine luminous outer contour edge -->
+          <path
+            d="M120 202 C 118 202, 22 142, 22 72 C 22 34, 52 14, 82 14 C 101 14, 113 24, 120 39 C 127 24, 139 14, 158 14 C 188 14, 218 34, 218 72 C 218 142, 122 202, 120 202 Z"
+            fill="none"
+            stroke="url(#heart-stroke-grad)"
+            stroke-width="2.2"
+            opacity="0.92"
+          />
+        </svg>
+
+        <!-- Glowing uppercase letter "A" inside the center of the heart -->
+        <span class="heart-letter" aria-hidden="true">A</span>
+      </div>
+    </div>
+
+    <!-- Sequential Typography directly beneath the heart -->
+    <div class="love-text" aria-live="polite">
+      <p id="line-one" class="love-line line-one">I love you</p>
+      <p id="line-two" class="love-line line-two">and i still love</p>
+    </div>
+  </main>
+
+  <!-- Subtle first-interaction sound cue (fades out once clicked) -->
+  <p id="sound-hint" class="sound-hint" aria-hidden="true">
+    Click anywhere for music
+  </p>
+
+  <!-- Background Audio Element (Kylie Minogue - "Can't Get You Out of My Head" chorus clip) -->
+  <audio id="bg-music" src="music.mp3" loop preload="metadata"></audio>
+
+  <!-- Minimalist Floating Neon Pink Mute / Unmute Button -->
+  <button
+    id="audio-toggle"
+    class="audio-toggle"
+    type="button"
+    aria-label="Play music"
+    title="Play music"
+  >
+    <!-- Speaker ON icon -->
+    <svg
+      class="audio-icon icon-sound-on"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+      <path class="wave wave-1" d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path class="wave wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+
+    <!-- Speaker MUTED icon -->
+    <svg
+      class="audio-icon icon-sound-off"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+      <path d="m22 9-6 6" />
+      <path d="m16 9 6 6" />
+    </svg>
+  </button>
+
+  <script src="script.js"></script>
+</body>
+</html>
