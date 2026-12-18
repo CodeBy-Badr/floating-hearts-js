@@ -219,7 +219,7 @@ body {
   transform: translateY(0);
 }
 
-/* Line 2: "and i still love" — revealed after 2.3s dramatic pause with softer glow */
+/* Line 2: "and i still love you" — revealed after 2.3s dramatic pause with softer glow */
 .line-two {
   font-size: clamp(1.75rem, 5vmin, 3.05rem);
   color: #ffc8de;
