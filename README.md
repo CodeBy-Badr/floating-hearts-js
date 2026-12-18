@@ -1,35 +1,28 @@
-# Floating Hearts JS
+# Cosmic Crystal Heart — Interactive 3D Experience
 
-A smooth, responsive, interactive neon rose-pink heart animation built with vanilla HTML, CSS, and the HTML5 Canvas API.
+An interactive, full-screen 3D single-page experience built with **Three.js (WebGL)**, **HTML5 Canvas**, **HTML**, and **CSS**.
 
 ## Features
 
-- **Pitch-black neon rose theme** (`#050505` with `#ff0a78`, `#ff4d94`, `#ff80b3`, `#ffb3d1` glows)
-- **3D-styled centerpiece heart** with glossy specular highlights, a glowing calligraphic **"A"**, a realistic rhythmic `lub-dub` heartbeat, and synchronized expanding heart-shaped energy waves
-- **Sequential typography** beneath the heart: *"I love you"* fades in smoothly, followed by a 2.3-second pause before revealing *"and i still love you"*
-- **60fps Canvas particle system** using cached offscreen glow sprites for floating mini hearts, twinkling stardust, cursor/touch sparkle trails, and click/tap heart bursts
-- **Background music integration** ready for a local `music.mp3` clip (e.g., the chorus of Kylie Minogue's *"Can't Get You Out of My Head"*), triggered on the first click/tap anywhere with smooth fade-in, a floating mute/unmute button, and subtle audio-reactive glow
-- **Responsive & accessible** across desktop and mobile with `prefers-reduced-motion` support and keyboard-accessible controls
+- **Deep Cosmic Backdrop & Volumetric Lighting** — Layered cosmic nebula background, rotating pink/magenta/gold volumetric god-rays, distant twinkling starfield, and drifting golden bokeh stardust.
+- **3D Crystal-Glass Heart** — Procedurally sculpted diamond-cut faceted heart using `THREE.MeshPhysicalMaterial` (iridescence, clearcoat, luminous facet edges, and a GPU-baked procedural studio environment map — zero external HDR assets) pulsing with a realistic `lub-dub` heartbeat.
+- **Suspended Liquid-Gold "A"** — Extruded, beveled 3D classical serif **"A"** glowing inside the crystal heart cavity with warm internal caustic bounce lighting and independent mouse-hover parallax depth.
+- **Romantic Typography** — *"I love you"* rendered in hand-lettered metallic silver calligraphy (`Great Vibes` with an animated specular sheen) above *"and I still love you"* in clean, glowing minimalist serif (`Cormorant Garamond`), fading in sequentially.
+- **Interactive Trails & Heart Bursts** — Moving your mouse or dragging your finger creates glowing gold/pink sparkle light trails; clicking or tapping anywhere triggers an expanding neon ripple ring, a burst of glowing mini hearts, and an extra heartbeat pulse.
 
-## Adding the Music
+## Run Locally
 
-Place your local audio clip in the project root and name it `music.mp3`:
+Just double-click **`index.html`** to open it directly in any modern browser—no build step or bundler required!
 
-```text
-floating-hearts-js/
-├── index.html
-├── style.css
-├── script.js
-├── music.mp3   <-- add your chorus clip here
-└── README.md
+(Optional) Serve over HTTP with:
+
+```bash
+npx serve .
 ```
 
-> **Tip:** To enable live frequency-based audio reactivity via the Web Audio API (instead of the built-in rhythmic fallback used on `file://` URLs), serve the folder over HTTP—for example using VS Code Live Server, GitHub Pages, or:
->
-> ```bash
-> npx serve .
-> ```
+## Files
 
-## License
-
-Free to customize and share.
+- `index.html` — Page structure, Google Fonts, and Three.js r147 script loader
+- `style.css` — Cosmic nebula styling, metallic silver calligraphy sheen, sequential fade-in animations, and responsive layout
+- `script.js` — Three.js 3D crystal heart, extruded liquid-gold `"A"`, procedural studio reflection map, bokeh stardust, parallax, and interactive 2D particle burst overlay
+- `crystal-heart-A.jpg` — Generated static concept artwork reference

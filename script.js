@@ -1,759 +1,1133 @@
 /* ==========================================================================
-   Floating Hearts JS — Interactive Neon Heart Animation
-   Features:
-   - High-DPI full-viewport HTML5 Canvas (locked at 60fps with cached sprites)
-   - Synchronized lub-dub heartbeat & expanding heart-shaped energy waves
-   - Floating glowing mini hearts & twinkling stardust background
-   - Interactive mouse/touch sparkle trail & click/tap heart bursts
-   - Local background music (music.mp3) with fade-in, mute toggle &
-     audio-reactive glow (Web Audio API with file:// safe fallback)
+   Interactive 3D Crystal-Glass Heart & Liquid-Gold "A"
+   Stack: Three.js (r147 WebGL) + High-DPI 2D Canvas FX Layer
+   - Faceted crystal-glass heart with procedural studio HDR-like reflections
+   - Molten liquid-gold sculpted 3D serif letter "A" suspended inside
+   - Ethereal pink/magenta volumetric light rays & golden bokeh stardust
+   - Smooth mouse-hover 3D parallax, lub-dub heartbeat & click heart bursts
    ========================================================================== */
 
 (() => {
   'use strict';
 
   /* ------------------------------------------------------------------------
-     1. Configuration & Palette
+     1. Motion Preference & DOM References
      ------------------------------------------------------------------------ */
-  const PALETTE = ['#ff0a78', '#ff4d94', '#ff80b3', '#ffb3d1'];
-  const HEART_COLORS = ['#ff0a78', '#ff2e86', '#ff4d94', '#ff80b3', '#ffb3d1'];
-
-  // Motion preference (updates live if user toggles OS accessibility settings)
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let prefersReducedMotion = motionQuery.matches;
 
-  // Heartbeat cycle timing (in seconds)
-  const BEAT_CYCLE_SECONDS = 1.42;
+  const webglCanvas = document.getElementById('webgl-canvas');
+  const fxCanvas = document.getElementById('fx-canvas');
+  const fxCtx = fxCanvas.getContext('2d', { alpha: true });
+  const heartHitbox = document.getElementById('heart-hitbox');
+  const hintEl = document.getElementById('interaction-hint');
+  const fallbackNotice = document.getElementById('webgl-fallback');
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Normalized pointer coordinates (-1..1) for smooth 3D parallax
+  const pointer = {
+    nx: 0,
+    ny: 0,
+    smoothX: 0,
+    smoothY: 0,
+    active: false,
+  };
+
+  let hasInteracted = false;
+  let clickPulseBoost = 0;
 
   /* ------------------------------------------------------------------------
-     2. DOM References
+     2. Shared Utility Helpers
      ------------------------------------------------------------------------ */
-  const canvas = document.getElementById('scene-canvas');
-  const ctx = canvas.getContext('2d', { alpha: true });
-  const rootStyle = document.documentElement.style;
-  const heartWrapper = document.getElementById('heart-wrapper');
-  const audioEl = document.getElementById('bg-music');
-  const audioToggle = document.getElementById('audio-toggle');
-  const soundHint = document.getElementById('sound-hint');
+  const rand = (min, max) => min + Math.random() * (max - min);
+  const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
-  /* ------------------------------------------------------------------------
-     3. Viewport & HiDPI Canvas Sizing
-     ------------------------------------------------------------------------ */
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let centerX = 0;
-  let centerY = 0;
-  let heartBaseSize = 240;
-
-  function updateHeartMetrics() {
-    const rect = heartWrapper.getBoundingClientRect();
-    centerX = rect.left + rect.width * 0.5;
-    centerY = rect.top + rect.height * 0.5;
-    heartBaseSize = Math.max(rect.width, 120);
-  }
-
-  function resizeCanvas() {
-    width = window.innerWidth;
-    height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    updateHeartMetrics();
-    rebalanceAmbientParticles();
+  function hideHint() {
+    if (!hasInteracted) {
+      hasInteracted = true;
+      if (hintEl) hintEl.classList.add('is-hidden');
+    }
   }
 
   /* ------------------------------------------------------------------------
-     4. Heart Path Helper (Normalized for Ripples & Offscreen Sprites)
+     3. 2D FX Canvas: Cached Glow Sprites, Trails & Click/Tap Heart Bursts
      ------------------------------------------------------------------------ */
-  function traceHeartPath(targetCtx, size) {
+  function traceHeart2D(ctx, size) {
     const s = size / 240;
-    targetCtx.beginPath();
-    targetCtx.moveTo(0, 92 * s);
-    targetCtx.bezierCurveTo(-2 * s, 92 * s, -98 * s, 32 * s, -98 * s, -38 * s);
-    targetCtx.bezierCurveTo(-98 * s, -76 * s, -68 * s, -96 * s, -38 * s, -96 * s);
-    targetCtx.bezierCurveTo(-19 * s, -96 * s, -7 * s, -86 * s, 0, -71 * s);
-    targetCtx.bezierCurveTo(7 * s, -86 * s, 19 * s, -96 * s, 38 * s, -96 * s);
-    targetCtx.bezierCurveTo(68 * s, -96 * s, 98 * s, -76 * s, 98 * s, -38 * s);
-    targetCtx.bezierCurveTo(98 * s, 32 * s, 2 * s, 92 * s, 0, 92 * s);
-    targetCtx.closePath();
+    ctx.beginPath();
+    ctx.moveTo(0, 92 * s);
+    ctx.bezierCurveTo(-2 * s, 92 * s, -98 * s, 32 * s, -98 * s, -38 * s);
+    ctx.bezierCurveTo(-98 * s, -76 * s, -68 * s, -96 * s, -38 * s, -96 * s);
+    ctx.bezierCurveTo(-19 * s, -96 * s, -7 * s, -86 * s, 0, -71 * s);
+    ctx.bezierCurveTo(7 * s, -86 * s, 19 * s, -96 * s, 38 * s, -96 * s);
+    ctx.bezierCurveTo(68 * s, -96 * s, 98 * s, -76 * s, 98 * s, -38 * s);
+    ctx.bezierCurveTo(98 * s, 32 * s, 2 * s, 92 * s, 0, 92 * s);
+    ctx.closePath();
   }
 
-  /* ------------------------------------------------------------------------
-     5. Pre-Rendered Glow Sprites (Ultra-Fast 60fps Alternative to shadowBlur)
-     ------------------------------------------------------------------------ */
-  function createHeartSprite(color, size = 96) {
-    const off = document.createElement('canvas');
-    off.width = size;
-    off.height = size;
-    const octx = off.getContext('2d');
+  function makeHeartSprite(color, coreColor = '#fff6fa', size = 84) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    g.translate(size / 2, size / 2);
 
-    octx.translate(size / 2, size / 2);
+    g.save();
+    g.shadowColor = color;
+    g.shadowBlur = size * 0.24;
+    g.fillStyle = color;
+    g.globalAlpha = 0.9;
+    traceHeart2D(g, size * 0.54);
+    g.fill();
+    g.restore();
 
-    // Outer soft neon glow pass
-    octx.save();
-    octx.shadowColor = color;
-    octx.shadowBlur = size * 0.22;
-    octx.fillStyle = color;
-    octx.globalAlpha = 0.85;
-    traceHeartPath(octx, size * 0.56);
-    octx.fill();
-    octx.restore();
-
-    // Inner luminous highlight core
-    const grad = octx.createRadialGradient(-size * 0.08, -size * 0.1, 1, 0, 0, size * 0.34);
-    grad.addColorStop(0, '#fff2f7');
-    grad.addColorStop(0.35, color);
+    const grad = g.createRadialGradient(-size * 0.08, -size * 0.1, 1, 0, 0, size * 0.34);
+    grad.addColorStop(0, coreColor);
+    grad.addColorStop(0.38, color);
     grad.addColorStop(1, color);
-    octx.fillStyle = grad;
-    traceHeartPath(octx, size * 0.5);
-    octx.fill();
-
-    return off;
+    g.fillStyle = grad;
+    traceHeart2D(g, size * 0.48);
+    g.fill();
+    return c;
   }
 
-  function createOrbSprite(color, size = 48) {
-    const off = document.createElement('canvas');
-    off.width = size;
-    off.height = size;
-    const octx = off.getContext('2d');
+  function makeSparkleSprite(color, size = 56) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
     const half = size / 2;
 
-    const grad = octx.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.18, '#ffe6f0');
-    grad.addColorStop(0.42, color);
-    grad.addColorStop(1, 'rgba(255, 10, 120, 0)');
-
-    octx.fillStyle = grad;
-    octx.beginPath();
-    octx.arc(half, half, half, 0, Math.PI * 2);
-    octx.fill();
-    return off;
-  }
-
-  function createSparkleSprite(color, size = 56) {
-    const off = document.createElement('canvas');
-    off.width = size;
-    off.height = size;
-    const octx = off.getContext('2d');
-    const half = size / 2;
-
-    // Soft halo behind the star
-    const halo = octx.createRadialGradient(half, half, 0, half, half, half * 0.85);
+    const halo = g.createRadialGradient(half, half, 0, half, half, half * 0.9);
     halo.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
     halo.addColorStop(0.28, color);
-    halo.addColorStop(1, 'rgba(255, 10, 120, 0)');
-    octx.fillStyle = halo;
-    octx.beginPath();
-    octx.arc(half, half, half * 0.85, 0, Math.PI * 2);
-    octx.fill();
+    halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = halo;
+    g.beginPath();
+    g.arc(half, half, half * 0.9, 0, Math.PI * 2);
+    g.fill();
 
-    // Crisp 4-point diamond star gleam
-    octx.translate(half, half);
-    octx.fillStyle = '#fff8fb';
-    octx.beginPath();
+    g.translate(half, half);
+    g.fillStyle = '#fffdf8';
+    g.beginPath();
     const outer = half * 0.72;
-    const inner = half * 0.11;
+    const inner = half * 0.1;
     for (let i = 0; i < 8; i++) {
       const r = i % 2 === 0 ? outer : inner;
-      const angle = (i * Math.PI) / 4;
-      const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r;
-      if (i === 0) octx.moveTo(x, y);
-      else octx.lineTo(x, y);
+      const a = (i * Math.PI) / 4;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
     }
-    octx.closePath();
-    octx.fill();
-
-    return off;
+    g.closePath();
+    g.fill();
+    return c;
   }
 
-  const heartSprites = HEART_COLORS.map((c) => createHeartSprite(c, 92));
-  const orbSprites = PALETTE.map((c) => createOrbSprite(c, 42));
-  const sparkleSprites = PALETTE.map((c) => createSparkleSprite(c, 52));
+  function makeBokehSprite(innerRgb, outerRgba, size = 64) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const half = size / 2;
+    const grad = g.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, `rgba(${innerRgb}, 1)`);
+    grad.addColorStop(0.32, `rgba(${innerRgb}, 0.72)`);
+    grad.addColorStop(0.68, outerRgba);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(half, half, half, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
 
-  /* ------------------------------------------------------------------------
-     6. Particle Collections & Utilities
-     ------------------------------------------------------------------------ */
-  const ambientHearts = [];
-  const stardust = [];
+  const fxHeartSprites = [
+    makeHeartSprite('#ff1e8a', '#fff0f7'),
+    makeHeartSprite('#ff6cb2', '#fff6fa'),
+    makeHeartSprite('#ffb3d9', '#ffffff'),
+    makeHeartSprite('#ffbe4f', '#fffaf0'),
+  ];
+
+  const fxSparkleSprites = [
+    makeSparkleSprite('rgba(255, 198, 92, 0.85)'),
+    makeSparkleSprite('rgba(255, 62, 152, 0.85)'),
+    makeSparkleSprite('rgba(255, 179, 217, 0.85)'),
+    makeSparkleSprite('rgba(220, 230, 255, 0.85)'),
+  ];
+
+  const fxOrbSprites = [
+    makeBokehSprite('255, 224, 148', 'rgba(255, 158, 52, 0.22)', 48),
+    makeBokehSprite('255, 160, 210', 'rgba(255, 30, 138, 0.24)', 48),
+  ];
+
+  const trailParticles = [];
   const burstParticles = [];
-  const trailSparkles = [];
-  const energyWaves = [];
+  const shockRings = [];
+  let lastTrailAt = 0;
 
-  const rand = (min, max) => min + Math.random() * (max - min);
-  const pickIndex = (arr) => Math.floor(Math.random() * arr.length);
-
-  function createAmbientHeart(randomY = false) {
-    const depth = rand(0.35, 1); // Parallax depth factor
-    return {
-      x: rand(0, width || window.innerWidth),
-      y: randomY ? rand(0, height || window.innerHeight) : (height || window.innerHeight) + rand(20, 90),
-      size: rand(12, 34) * depth + 6,
-      speedY: rand(18, 48) * (0.65 + depth * 0.55),
-      swayAmp: rand(14, 42) * depth,
-      swayFreq: rand(0.45, 1.15),
-      phase: rand(0, Math.PI * 2),
-      rot: rand(-0.28, 0.28),
-      rotSpeed: rand(-0.35, 0.35),
-      alpha: rand(0.18, 0.62) * depth + 0.08,
-      spriteIndex: pickIndex(heartSprites),
-    };
-  }
-
-  function createStardust(randomY = false) {
-    return {
-      x: rand(0, width || window.innerWidth),
-      y: randomY ? rand(0, height || window.innerHeight) : (height || window.innerHeight) + rand(10, 60),
-      size: rand(5, 18),
-      speedY: rand(8, 28),
-      speedX: rand(-6, 6),
-      twinkleSpeed: rand(1.4, 3.6),
-      phase: rand(0, Math.PI * 2),
-      baseAlpha: rand(0.18, 0.68),
-      spriteIndex: pickIndex(orbSprites),
-    };
-  }
-
-  function rebalanceAmbientParticles() {
-    const area = width * height;
-    const densityScale = prefersReducedMotion ? 0.5 : 1;
-    const targetHearts = Math.max(16, Math.min(44, Math.round((area / 32000) * densityScale)));
-    const targetDust = Math.max(42, Math.min(115, Math.round((area / 12000) * densityScale)));
-
-    while (ambientHearts.length < targetHearts) {
-      ambientHearts.push(createAmbientHeart(true));
-    }
-    if (ambientHearts.length > targetHearts) {
-      ambientHearts.length = targetHearts;
-    }
-
-    while (stardust.length < targetDust) {
-      stardust.push(createStardust(true));
-    }
-    if (stardust.length > targetDust) {
-      stardust.length = targetDust;
-    }
-  }
-
-  /* ------------------------------------------------------------------------
-     7. Expanding Heart-Shaped Energy Waves (Synced to Lub-Dub Pulse)
-     ------------------------------------------------------------------------ */
-  function spawnEnergyWave(strength = 1) {
-    if (prefersReducedMotion) return;
-    energyWaves.push({
-      scale: 0.96,
-      maxScale: 1.55 + strength * 0.42,
-      life: 0,
-      duration: 0.92 + strength * 0.25,
-      alpha: 0.48 * strength,
-      lineWidth: 2.2 + strength * 1.4,
-      color: strength >= 0.9 ? '#ff4d94' : '#ff80b3',
-    });
-
-    // Cap wave list to keep rendering bounded
-    if (energyWaves.length > 8) energyWaves.shift();
-  }
-
-  /* ------------------------------------------------------------------------
-     8. Mouse/Touch Interactivity: Sparkle Trail & Heart Burst
-     ------------------------------------------------------------------------ */
-  let lastTrailTime = 0;
-
-  function spawnTrailSparkle(x, y) {
+  function spawnTrail(x, y) {
     if (prefersReducedMotion) return;
     const now = performance.now();
-    if (now - lastTrailTime < 22) return;
-    lastTrailTime = now;
+    if (now - lastTrailAt < 18) return;
+    lastTrailAt = now;
 
-    const count = Math.random() > 0.45 ? 2 : 1;
+    const count = Math.random() > 0.35 ? 2 : 1;
     for (let i = 0; i < count; i++) {
-      trailSparkles.push({
-        x: x + rand(-8, 8),
-        y: y + rand(-8, 8),
-        vx: rand(-26, 26),
-        vy: rand(-42, 6),
-        size: rand(10, 22),
+      trailParticles.push({
+        x: x + rand(-7, 7),
+        y: y + rand(-7, 7),
+        vx: rand(-24, 24),
+        vy: rand(-46, 6),
+        size: rand(10, 24),
         life: 0,
-        maxLife: rand(0.45, 0.9),
-        rotation: rand(0, Math.PI * 2),
-        rotSpeed: rand(-3.5, 3.5),
-        spriteIndex: pickIndex(sparkleSprites),
+        maxLife: rand(0.42, 0.85),
+        rot: rand(0, Math.PI * 2),
+        rotSpeed: rand(-3.2, 3.2),
+        sprite: fxSparkleSprites[Math.floor(Math.random() * fxSparkleSprites.length)],
         isOrb: Math.random() < 0.35,
+        orb: fxOrbSprites[Math.floor(Math.random() * fxOrbSprites.length)],
       });
     }
-
-    if (trailSparkles.length > 90) {
-      trailSparkles.splice(0, trailSparkles.length - 90);
+    if (trailParticles.length > 100) {
+      trailParticles.splice(0, trailParticles.length - 100);
     }
   }
 
-  function spawnHeartBurst(x, y, amount = 14) {
+  function spawnBurst(x, y, heartCount = 14) {
     if (prefersReducedMotion) return;
 
-    // Mini glowing hearts fanning outward
-    for (let i = 0; i < amount; i++) {
-      const angle = (Math.PI * 2 * i) / amount + rand(-0.24, 0.24);
-      const speed = rand(65, 190);
+    // Expanding glowing neon-gold ring at tap location
+    shockRings.push({
+      x,
+      y,
+      radius: 10,
+      maxRadius: heartCount > 15 ? 140 : 95,
+      life: 0,
+      maxLife: 0.65,
+      color: Math.random() > 0.4 ? '#ff6cb2' : '#ffcf6e',
+    });
+
+    for (let i = 0; i < heartCount; i++) {
+      const angle = (Math.PI * 2 * i) / heartCount + rand(-0.22, 0.22);
+      const speed = rand(70, 210);
       burstParticles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - rand(20, 55),
+        vy: Math.sin(angle) * speed - rand(22, 58),
         size: rand(14, 30),
         life: 0,
         maxLife: rand(0.85, 1.45),
-        rotation: rand(-0.5, 0.5),
+        rot: rand(-0.45, 0.45),
         rotSpeed: rand(-2.2, 2.2),
-        spriteIndex: pickIndex(heartSprites),
-        type: 'heart',
+        sprite: fxHeartSprites[Math.floor(Math.random() * fxHeartSprites.length)],
       });
     }
 
-    // Accompanying stardust sparkles
-    const sparkleCount = Math.round(amount * 0.9);
-    for (let i = 0; i < sparkleCount; i++) {
+    const sparkles = Math.round(heartCount * 1.1);
+    for (let i = 0; i < sparkles; i++) {
       const angle = rand(0, Math.PI * 2);
-      const speed = rand(40, 210);
+      const speed = rand(45, 240);
       burstParticles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - rand(10, 40),
-        size: rand(10, 22),
+        vy: Math.sin(angle) * speed - rand(14, 42),
+        size: rand(10, 24),
         life: 0,
-        maxLife: rand(0.55, 1.05),
-        rotation: rand(0, Math.PI * 2),
-        rotSpeed: rand(-4, 4),
-        spriteIndex: pickIndex(sparkleSprites),
-        type: 'sparkle',
+        maxLife: rand(0.5, 1.05),
+        rot: rand(0, Math.PI * 2),
+        rotSpeed: rand(-4.5, 4.5),
+        sprite: fxSparkleSprites[Math.floor(Math.random() * fxSparkleSprites.length)],
       });
     }
 
-    if (burstParticles.length > 180) {
-      burstParticles.splice(0, burstParticles.length - 180);
+    if (burstParticles.length > 220) {
+      burstParticles.splice(0, burstParticles.length - 220);
     }
   }
 
   /* ------------------------------------------------------------------------
-     9. Background Music Controller & Audio-Reactive Glow
+     4. Three.js Procedural 3D Scene Builder
      ------------------------------------------------------------------------ */
-  const TARGET_VOLUME = 0.85;
-  let audioInitialized = false;
-  let audioWanted = false;
-  let audioMissing = false;
-  let hasInteractedOnce = false;
-  let fadeRafId = null;
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let heartPivot = null;
+  let letterGroup = null;
+  let innerLight = null;
+  let pinkRimLight = null;
+  let goldAuraSprite = null;
+  let rayPlaneA = null;
+  let rayPlaneB = null;
+  let starField = null;
+  let bokehGold = null;
+  let bokehPink = null;
+  let crystalEdgeMat = null;
+  let crystalFrontMat = null;
+  let webglReady = false;
 
-  // Web Audio analyser state (only used over http/https to stay file:// safe)
-  let audioCtx = null;
-  let analyser = null;
-  let freqData = null;
-  let audioGlowSmoothed = 0;
+  // Store initial bokeh coordinates for smooth upward drift + wrap
+  let goldBokehData = null;
+  let pinkBokehData = null;
 
-  function canUseWebAudioAnalyser() {
-    return location.protocol === 'http:' || location.protocol === 'https:';
-  }
+  function createCosmicEnvMap(threeRenderer) {
+    const pmrem = new THREE.PMREMGenerator(threeRenderer);
+    pmrem.compileEquirectangularShader();
 
-  function setupAudioAnalyser() {
-    if (analyser || !canUseWebAudioAnalyser()) return;
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      audioCtx = new AudioContextClass();
-      const source = audioCtx.createMediaElementSource(audioEl);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.82;
-      source.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-    } catch {
-      // Gracefully continue without analyser if blocked by browser policy
-      analyser = null;
-      freqData = null;
-    }
-  }
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x0b0414);
 
-  function setButtonUI(isPlaying) {
-    audioToggle.classList.toggle('is-playing', isPlaying);
-    audioToggle.classList.toggle('is-unavailable', audioMissing);
+    const panelGeo = new THREE.PlaneGeometry(1, 1);
+    const panels = [
+      // Overhead crisp white diamond-sparkle softbox
+      { pos: [0, 7, 2], scale: [10, 4], color: 0xffffff, intensity: 2.2, lookAt: [0, 0, 0] },
+      // Front-left icy silver rim strip
+      { pos: [-7, 2.5, 5], scale: [3.2, 10], color: 0xffe0f2, intensity: 1.9, lookAt: [0, 0, 0] },
+      // Front-right neon magenta strip
+      { pos: [7, 1.5, 4], scale: [3.8, 11], color: 0xff2b96, intensity: 2.1, lookAt: [0, 0, 0] },
+      // Lower warm liquid-gold bounce panel
+      { pos: [0, -6.5, 3], scale: [10, 4.5], color: 0xffbe52, intensity: 1.7, lookAt: [0, 0, 0] },
+      // Rear cool violet-pink backlight panel (creates authentic faceted glints)
+      { pos: [-4, 3, -6], scale: [7, 7], color: 0xff70c2, intensity: 1.8, lookAt: [0, 0, 0] },
+      { pos: [4.5, -2.5, -6], scale: [6.5, 6.5], color: 0xffd27a, intensity: 1.5, lookAt: [0, 0, 0] },
+      // High-contrast prismatic highlight accents
+      { pos: [-3.5, 5.5, 6], scale: [2.2, 2.2], color: 0xd4e8ff, intensity: 2.6, lookAt: [0, 0, 0] },
+      { pos: [3.8, 4.5, 5.5], scale: [2.0, 2.0], color: 0xffd896, intensity: 2.4, lookAt: [0, 0, 0] },
+    ];
 
-    if (audioMissing) {
-      const label = 'Add music.mp3 to enable audio';
-      audioToggle.setAttribute('aria-label', label);
-      audioToggle.setAttribute('title', label);
-      return;
-    }
-
-    const label = isPlaying ? 'Mute music' : 'Unmute music';
-    audioToggle.setAttribute('aria-label', label);
-    audioToggle.setAttribute('title', label);
-  }
-
-  function hideSoundHint() {
-    if (soundHint) {
-      soundHint.classList.add('is-hidden');
-    }
-  }
-
-  function fadeVolumeTo(target, durationMs, onComplete) {
-    if (fadeRafId) cancelAnimationFrame(fadeRafId);
-    const startVol = audioEl.volume;
-    const startTime = performance.now();
-
-    function step(now) {
-      const progress = Math.min(1, (now - startTime) / durationMs);
-      // Smooth ease-out curve
-      const eased = 1 - Math.pow(1 - progress, 3);
-      audioEl.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * eased));
-
-      if (progress < 1) {
-        fadeRafId = requestAnimationFrame(step);
-      } else {
-        fadeRafId = null;
-        if (onComplete) onComplete();
-      }
-    }
-
-    fadeRafId = requestAnimationFrame(step);
-  }
-
-  async function startMusic() {
-    if (audioMissing) {
-      setButtonUI(false);
-      return;
-    }
-
-    audioInitialized = true;
-    audioWanted = true;
-
-    try {
-      if (!analyser) setupAudioAnalyser();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
-
-      if (audioEl.paused) {
-        audioEl.muted = false;
-        audioEl.volume = 0;
-        await audioEl.play();
-      } else {
-        audioEl.muted = false;
-      }
-
-      fadeVolumeTo(TARGET_VOLUME, 1100);
-      setButtonUI(true);
-      hideSoundHint();
-    } catch (err) {
-      // Distinguish missing local file from temporary autoplay block
-      if (err && (err.name === 'NotSupportedError' || audioEl.error)) {
-        audioMissing = true;
-        hideSoundHint();
-      }
-      setButtonUI(false);
-    }
-  }
-
-  function pauseMusic() {
-    audioWanted = false;
-    fadeVolumeTo(0, 320, () => {
-      if (!audioWanted) audioEl.pause();
+    panels.forEach((p) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(p.color).multiplyScalar(p.intensity),
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(panelGeo, mat);
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      mesh.scale.set(p.scale[0], p.scale[1], 1);
+      mesh.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
+      envScene.add(mesh);
     });
-    setButtonUI(false);
+
+    const rt = pmrem.fromScene(envScene, 0.035);
+    pmrem.dispose();
+    return rt.texture;
   }
 
-  // Handle missing music.mp3 gracefully
-  audioEl.addEventListener('error', () => {
-    audioMissing = true;
-    setButtonUI(false);
-    hideSoundHint();
-  });
+  /**
+   * Generates a luxury diamond-cut faceted crystal heart BufferGeometry.
+   * Uses alternating half-step ring offsets so triangular facets catch
+   * sharp pink, magenta, silver, and gold glints like real ray-traced glass.
+   */
+  function createCrystalHeartGeometry(segments = 36) {
+    const scale = 0.098;
+    const rings = [
+      { r: 0.56, z: 0.80, twist: 0.0 },   // Inner crystal table
+      { r: 0.78, z: 0.58, twist: 0.5 },   // Star facets ring
+      { r: 0.94, z: 0.25, twist: 0.0 },   // Outer crown bevel
+      { r: 1.00, z: 0.00, twist: 0.5 },   // Sharp girdle equator
+    ];
 
-  // Floating mute/unmute button toggle
-  audioToggle.addEventListener('click', (event) => {
-    event.stopPropagation();
-    hasInteractedOnce = true;
-    hideSoundHint();
-
-    // Subtle burst from button center for tactile delight
-    const rect = audioToggle.getBoundingClientRect();
-    spawnHeartBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 7);
-
-    if (audioEl.paused || audioEl.muted || !audioWanted) {
-      startMusic();
-    } else {
-      pauseMusic();
-    }
-  });
-
-  function sampleAudioEnergy(elapsedSeconds) {
-    if (!audioWanted || audioEl.paused || audioEl.muted) {
-      audioGlowSmoothed += (0 - audioGlowSmoothed) * 0.08;
-      return audioGlowSmoothed;
+    function heartPoint(t, rFactor, z) {
+      const sinT = Math.sin(t);
+      const x = 16 * sinT * sinT * sinT * scale * rFactor;
+      // Offset +2.5 centers the parametric heart curve vertically around y = 0
+      const y =
+        (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) *
+        scale *
+        rFactor;
+      return [x, y, z];
     }
 
-    let rawEnergy = 0;
-    if (analyser && freqData) {
-      analyser.getByteFrequencyData(freqData);
-      // Focus on bass & kick-drum band (where "Can't Get You Out of My Head" pulses!)
-      let sum = 0;
-      const bins = Math.min(12, freqData.length);
-      for (let i = 0; i < bins; i++) {
-        sum += freqData[i];
+    const positions = [];
+    const pushTri = (a, b, c) => {
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    };
+
+    const frontApex = [0, 0.04, 0.90];
+    const backApex = [0, 0.04, -0.90];
+
+    const ringPtsFront = rings.map((cfg) => {
+      const arr = [];
+      for (let i = 0; i < segments; i++) {
+        const t = ((i + cfg.twist) / segments) * Math.PI * 2;
+        arr.push(heartPoint(t, cfg.r, cfg.z));
       }
-      rawEnergy = sum / (bins * 255);
-      // Shape contrast slightly so beats feel vivid yet smooth
-      rawEnergy = Math.min(1, Math.max(0, (rawEnergy - 0.14) * 1.45));
-    } else {
-      // Gentle synthetic 126 BPM fallback when opened directly via file://
-      const beatPhase = (elapsedSeconds * (126 / 60)) % 1;
-      rawEnergy = Math.pow(Math.max(0, 1 - beatPhase * 2.2), 2.1) * 0.7;
+      return arr;
+    });
+
+    const ringPtsBack = rings.map((cfg) => {
+      const arr = [];
+      for (let i = 0; i < segments; i++) {
+        const t = ((i + cfg.twist) / segments) * Math.PI * 2;
+        arr.push(heartPoint(t, cfg.r, -cfg.z));
+      }
+      return arr;
+    });
+
+    // Front dome (+Z) — CW heart curve means (outer[i], inner[i], outer[i+1]) faces outward +Z
+    const innerF = ringPtsFront[0];
+    for (let i = 0; i < segments; i++) {
+      const next = (i + 1) % segments;
+      pushTri(innerF[i], frontApex, innerF[next]);
+    }
+    for (let r = 0; r < rings.length - 1; r++) {
+      const inn = ringPtsFront[r];
+      const out = ringPtsFront[r + 1];
+      for (let i = 0; i < segments; i++) {
+        const next = (i + 1) % segments;
+        pushTri(out[i], inn[i], out[next]);
+        pushTri(inn[i], inn[next], out[next]);
+      }
     }
 
-    // Fast attack, smooth silky release
-    const factor = rawEnergy > audioGlowSmoothed ? 0.28 : 0.09;
-    audioGlowSmoothed += (rawEnergy - audioGlowSmoothed) * factor;
-    return audioGlowSmoothed;
+    // Back dome (-Z) — reversed winding so normals point cleanly outward -Z
+    const innerB = ringPtsBack[0];
+    for (let i = 0; i < segments; i++) {
+      const next = (i + 1) % segments;
+      pushTri(innerB[i], innerB[next], backApex);
+    }
+    for (let r = 0; r < rings.length - 1; r++) {
+      const inn = ringPtsBack[r];
+      const out = ringPtsBack[r + 1];
+      for (let i = 0; i < segments; i++) {
+        const next = (i + 1) % segments;
+        pushTri(out[i], out[next], inn[i]);
+        pushTri(inn[i], out[next], inn[next]);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.computeVertexNormals(); // Non-indexed -> crisp razor-sharp diamond facets!
+    return geo;
+  }
+
+  /**
+   * Sculpted high-contrast classical serif uppercase "A" extruded in 3D
+   * with smooth rounded bevels to gleam like poured liquid gold.
+   */
+  function createGoldAGeometry() {
+    const shape = new THREE.Shape();
+
+    // Outer contour (counter-clockwise)
+    shape.moveTo(-0.56, -0.66);
+    shape.lineTo(-0.18, -0.66);
+    shape.lineTo(-0.18, -0.59);
+    shape.lineTo(-0.30, -0.56);
+    shape.lineTo(-0.17, -0.17);
+    shape.lineTo(0.11, -0.17);
+    shape.lineTo(0.22, -0.56);
+    shape.lineTo(0.11, -0.59);
+    shape.lineTo(0.11, -0.66);
+    shape.lineTo(0.56, -0.66);
+    shape.lineTo(0.56, -0.59);
+    shape.lineTo(0.43, -0.56);
+    shape.lineTo(0.05, 0.68);
+    shape.lineTo(-0.05, 0.68);
+    shape.lineTo(-0.43, -0.56);
+    shape.lineTo(-0.56, -0.59);
+    shape.closePath();
+
+    // Inner triangular counter hole (clockwise)
+    const hole = new THREE.Path();
+    hole.moveTo(-0.025, 0.29);
+    hole.lineTo(0.085, -0.07);
+    hole.lineTo(-0.14, -0.07);
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.22,
+      bevelEnabled: true,
+      bevelThickness: 0.058,
+      bevelSize: 0.02,
+      bevelSegments: 5,
+      curveSegments: 16,
+    });
+
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const cx = (bb.max.x + bb.min.x) * 0.5;
+    const cy = (bb.max.y + bb.min.y) * 0.5;
+    const cz = (bb.max.z + bb.min.z) * 0.5;
+    geo.translate(-cx, -cy, -cz);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function createVolumetricRaysTexture(size = 512, rayCount = 16, warmTint = false) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const half = size / 2;
+
+    // Soft central ambient glow core
+    const core = g.createRadialGradient(half, half, 0, half, half, half * 0.88);
+    if (warmTint) {
+      core.addColorStop(0, 'rgba(255, 224, 150, 0.42)');
+      core.addColorStop(0.24, 'rgba(255, 118, 178, 0.22)');
+      core.addColorStop(0.55, 'rgba(180, 26, 110, 0.07)');
+      core.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      core.addColorStop(0, 'rgba(255, 128, 192, 0.36)');
+      core.addColorStop(0.28, 'rgba(255, 30, 138, 0.16)');
+      core.addColorStop(0.62, 'rgba(120, 18, 86, 0.05)');
+      core.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
+    g.fillStyle = core;
+    g.fillRect(0, 0, size, size);
+
+    // Tapered volumetric god-rays radiating outward
+    g.save();
+    g.translate(half, half);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < rayCount; i++) {
+      const angle = (i / rayCount) * Math.PI * 2 + rand(-0.08, 0.08);
+      const spread = rand(0.05, 0.13);
+      const length = half * rand(0.68, 0.98);
+      const alpha = rand(0.08, 0.24);
+
+      const grad = g.createRadialGradient(0, 0, half * 0.06, 0, 0, length);
+      if (warmTint || i % 4 === 0) {
+        grad.addColorStop(0, `rgba(255, 212, 148, ${alpha})`);
+        grad.addColorStop(0.45, `rgba(255, 86, 162, ${alpha * 0.55})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(255, 120, 188, ${alpha})`);
+        grad.addColorStop(0.5, `rgba(217, 28, 125, ${alpha * 0.45})`);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      }
+
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, length, angle - spread, angle + spread);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function createPointTexture(innerRgb, midRgba, size = 128) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const half = size / 2;
+
+    const grad = g.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, `rgba(${innerRgb}, 1)`);
+    grad.addColorStop(0.24, `rgba(${innerRgb}, 0.85)`);
+    grad.addColorStop(0.56, midRgba);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(half, half, half, 0, Math.PI * 2);
+    g.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function initThreeScene() {
+    if (typeof THREE === 'undefined') return false;
+
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas: webglCanvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      return false;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(viewW, viewH, false);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+
+    scene = new THREE.Scene();
+    scene.environment = createCosmicEnvMap(renderer);
+
+    // Camera positioned to frame the crystal heart cleanly above the typography
+    camera = new THREE.PerspectiveCamera(40, viewW / viewH, 0.1, 100);
+    camera.position.set(0, 0, 6.8);
+
+    // Dramatic Octane-inspired cosmic lighting rig
+    const ambient = new THREE.AmbientLight(0x2d102a, 0.9);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight(0xfff0f6, 1.85);
+    keyLight.position.set(-4.5, 5.5, 6);
+    scene.add(keyLight);
+
+    pinkRimLight = new THREE.PointLight(0xff1e8a, 4.4, 18);
+    pinkRimLight.position.set(4.2, 2.2, 2.8);
+    scene.add(pinkRimLight);
+
+    const magentaBackLight = new THREE.PointLight(0xd91c7d, 4.0, 18);
+    magentaBackLight.position.set(-4.2, -1.6, -2.6);
+    scene.add(magentaBackLight);
+
+    const coolEdgeLight = new THREE.PointLight(0xcbe0ff, 2.2, 16);
+    coolEdgeLight.position.set(-3.2, 4.4, 1.5);
+    scene.add(coolEdgeLight);
+
+    // Volumetric pink/magenta & warm-gold god-rays suspended behind the crystal heart
+    const raysTexA = createVolumetricRaysTexture(512, 18, false);
+    const raysTexB = createVolumetricRaysTexture(512, 12, true);
+
+    rayPlaneA = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.2, 8.2),
+      new THREE.MeshBasicMaterial({
+        map: raysTexA,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    rayPlaneA.position.set(0, 0.32, -1.55);
+    scene.add(rayPlaneA);
+
+    rayPlaneB = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.0, 7.0),
+      new THREE.MeshBasicMaterial({
+        map: raysTexB,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    rayPlaneB.position.set(0, 0.32, -1.35);
+    scene.add(rayPlaneB);
+
+    // Main Heart Pivot Group (centered gracefully above typography)
+    heartPivot = new THREE.Group();
+    heartPivot.position.set(0, 0.58, 0);
+    scene.add(heartPivot);
+
+    // Soft warm golden glow sprite directly behind the liquid-gold "A"
+    const goldAuraTex = createPointTexture('255, 214, 128', 'rgba(255, 92, 160, 0.32)', 256);
+    goldAuraSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: goldAuraTex,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    goldAuraSprite.position.set(0, 0.04, -0.18);
+    goldAuraSprite.scale.set(2.55, 2.55, 1);
+    heartPivot.add(goldAuraSprite);
+
+    // Luminous internal golden caustic light casting warm bounce onto crystal facets
+    innerLight = new THREE.PointLight(0xffb84d, 4.2, 9);
+    innerLight.position.set(0, 0.06, 0.25);
+    heartPivot.add(innerLight);
+
+    // Liquid-Gold 3D Serif Letter "A" suspended inside the crystal cavity
+    letterGroup = new THREE.Group();
+    letterGroup.position.set(0, 0.04, 0.02);
+    const goldAGeo = createGoldAGeometry();
+    const goldAMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffc852,
+      metalness: 1.0,
+      roughness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      emissive: 0xff7b1c,
+      emissiveIntensity: 0.42,
+      envMapIntensity: 2.8,
+    });
+    const letterMesh = new THREE.Mesh(goldAGeo, goldAMat);
+    letterMesh.scale.setScalar(0.86);
+    letterGroup.add(letterMesh);
+    heartPivot.add(letterGroup);
+
+    // Sculpted Diamond-Cut Crystal Heart Shells (Back + Front + Crisp Edge Glints)
+    const crystalGeo = createCrystalHeartGeometry(36);
+
+    const crystalBackMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffc2df,
+      transparent: true,
+      opacity: 0.26,
+      roughness: 0.12,
+      metalness: 0.18,
+      ior: 1.72,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      iridescence: 1.0,
+      iridescenceIOR: 1.55,
+      iridescenceThicknessRange: [180, 560],
+      envMapIntensity: 2.1,
+      side: THREE.BackSide,
+      depthWrite: false,
+    });
+    const crystalBackMesh = new THREE.Mesh(crystalGeo, crystalBackMat);
+    crystalBackMesh.renderOrder = 1;
+    heartPivot.add(crystalBackMesh);
+
+    crystalFrontMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfff0f7,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.05,
+      metalness: 0.14,
+      ior: 1.78,
+      reflectivity: 1.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      iridescence: 1.0,
+      iridescenceIOR: 1.65,
+      iridescenceThicknessRange: [160, 620],
+      envMapIntensity: 2.75,
+      side: THREE.FrontSide,
+      depthWrite: false,
+    });
+    const crystalFrontMesh = new THREE.Mesh(crystalGeo, crystalFrontMat);
+    crystalFrontMesh.renderOrder = 3;
+    heartPivot.add(crystalFrontMesh);
+
+    // Subtle glowing diamond facet edges for crisp photorealistic bevel gleam
+    const edgesGeo = new THREE.EdgesGeometry(crystalGeo, 14);
+    crystalEdgeMat = new THREE.LineBasicMaterial({
+      color: 0xffb3da,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const crystalEdges = new THREE.LineSegments(edgesGeo, crystalEdgeMat);
+    crystalEdges.scale.setScalar(1.002);
+    crystalEdges.renderOrder = 4;
+    heartPivot.add(crystalEdges);
+
+    // Make sure the golden "A" renders between back shell and front shell
+    letterMesh.renderOrder = 2;
+
+    // 3D Cosmic Background Particles: Distant Stardust + Golden Bokeh + Pink Dust
+    const starTex = createPointTexture('255, 246, 252', 'rgba(255, 198, 224, 0.35)', 64);
+    const goldBokehTex = createPointTexture('255, 224, 138', 'rgba(255, 148, 42, 0.28)', 128);
+    const pinkBokehTex = createPointTexture('255, 128, 196', 'rgba(217, 28, 125, 0.22)', 128);
+
+    // 1. Distant cosmic starfield
+    const starCount = 260;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = rand(-11, 11);
+      starPos[i * 3 + 1] = rand(-6.5, 6.5);
+      starPos[i * 3 + 2] = rand(-11, -2.5);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starField = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({
+        map: starTex,
+        size: 0.14,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    scene.add(starField);
+
+    // 2. Floating golden bokeh particles drifting slowly upward
+    const goldCount = 72;
+    const goldPos = new Float32Array(goldCount * 3);
+    goldBokehData = [];
+    for (let i = 0; i < goldCount; i++) {
+      const x = rand(-6.2, 6.2);
+      const y = rand(-4.2, 4.4);
+      const z = rand(-3.5, 3.1);
+      goldPos[i * 3] = x;
+      goldPos[i * 3 + 1] = y;
+      goldPos[i * 3 + 2] = z;
+      goldBokehData.push({
+        baseX: x,
+        y,
+        z,
+        speed: rand(0.12, 0.36),
+        swayAmp: rand(0.08, 0.28),
+        swayFreq: rand(0.35, 0.85),
+        phase: rand(0, Math.PI * 2),
+      });
+    }
+    const goldGeo = new THREE.BufferGeometry();
+    goldGeo.setAttribute('position', new THREE.BufferAttribute(goldPos, 3));
+    bokehGold = new THREE.Points(
+      goldGeo,
+      new THREE.PointsMaterial({
+        map: goldBokehTex,
+        size: 0.34,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    scene.add(bokehGold);
+
+    // 3. Ethereal pink/magenta cosmic stardust layer
+    const pinkCount = 65;
+    const pinkPos = new Float32Array(pinkCount * 3);
+    pinkBokehData = [];
+    for (let i = 0; i < pinkCount; i++) {
+      const x = rand(-6.8, 6.8);
+      const y = rand(-4.5, 4.5);
+      const z = rand(-4.5, 2.5);
+      pinkPos[i * 3] = x;
+      pinkPos[i * 3 + 1] = y;
+      pinkPos[i * 3 + 2] = z;
+      pinkBokehData.push({
+        baseX: x,
+        y,
+        z,
+        speed: rand(0.08, 0.26),
+        swayAmp: rand(0.1, 0.34),
+        swayFreq: rand(0.3, 0.72),
+        phase: rand(0, Math.PI * 2),
+      });
+    }
+    const pinkGeo = new THREE.BufferGeometry();
+    pinkGeo.setAttribute('position', new THREE.BufferAttribute(pinkPos, 3));
+    bokehPink = new THREE.Points(
+      pinkGeo,
+      new THREE.PointsMaterial({
+        map: pinkBokehTex,
+        size: 0.42,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    scene.add(bokehPink);
+
+    updateResponsiveCamera();
+    return true;
+  }
+
+  function updateResponsiveCamera() {
+    if (!camera || !renderer || !heartPivot) return;
+    const aspect = viewW / Math.max(1, viewH);
+    camera.aspect = aspect;
+
+    // Fit heart comfortably above typography on narrow phones, tablets, laptops & ultrawides
+    if (aspect < 0.72) {
+      camera.position.z = 8.4;
+      heartPivot.position.y = 0.62;
+      heartPivot.scale.setScalar(0.88);
+    } else if (aspect < 1.1) {
+      camera.position.z = 7.6;
+      heartPivot.position.y = 0.60;
+      heartPivot.scale.setScalar(0.92);
+    } else {
+      camera.position.z = 6.8;
+      heartPivot.position.y = 0.58;
+      heartPivot.scale.setScalar(0.92);
+    }
+
+    if (rayPlaneA && rayPlaneB) {
+      rayPlaneA.position.y = heartPivot.position.y;
+      rayPlaneB.position.y = heartPivot.position.y;
+    }
+
+    camera.updateProjectionMatrix();
+    renderer.setSize(viewW, viewH, false);
   }
 
   /* ------------------------------------------------------------------------
-     10. Global Pointer & Keyboard Interactions
+     5. Fallback Ambient Hearts (Only Used if WebGL Fails)
      ------------------------------------------------------------------------ */
+  const fallbackDust = [];
+  function ensureFallbackDust() {
+    if (fallbackDust.length > 0) return;
+    for (let i = 0; i < 65; i++) {
+      fallbackDust.push({
+        x: rand(0, viewW),
+        y: rand(0, viewH),
+        size: rand(8, 22),
+        speed: rand(12, 34),
+        sprite: fxOrbSprites[i % fxOrbSprites.length],
+        phase: rand(0, Math.PI * 2),
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Sizing & Pointer / Keyboard Event Listeners
+     ------------------------------------------------------------------------ */
+  function resizeAll() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    fxCanvas.width = Math.round(viewW * dpr);
+    fxCanvas.height = Math.round(viewH * dpr);
+    fxCanvas.style.width = `${viewW}px`;
+    fxCanvas.style.height = `${viewH}px`;
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (webglReady) {
+      renderer.setPixelRatio(dpr);
+      updateResponsiveCamera();
+    }
+  }
+
   window.addEventListener(
     'pointermove',
-    (event) => {
-      spawnTrailSparkle(event.clientX, event.clientY);
+    (e) => {
+      pointer.nx = clamp((e.clientX / Math.max(1, viewW)) * 2 - 1, -1, 1);
+      pointer.ny = clamp((e.clientY / Math.max(1, viewH)) * 2 - 1, -1, 1);
+      pointer.active = true;
+      spawnTrail(e.clientX, e.clientY);
     },
     { passive: true }
   );
 
-  window.addEventListener('pointerdown', (event) => {
-    // Let the audio toggle handle its own click without double-triggering
-    if (event.target.closest('#audio-toggle')) return;
+  window.addEventListener(
+    'pointerleave',
+    () => {
+      pointer.active = false;
+    },
+    { passive: true }
+  );
 
-    const isHeartClick = Boolean(event.target.closest('#heart-wrapper'));
-    spawnHeartBurst(event.clientX, event.clientY, isHeartClick ? 20 : 12);
+  function triggerHeartPulse(clientX, clientY, isHeartTarget) {
+    hideHint();
+    spawnBurst(clientX, clientY, isHeartTarget ? 22 : 13);
+    clickPulseBoost = isHeartTarget ? 0.12 : 0.065;
+  }
 
-    if (isHeartClick) {
-      spawnEnergyWave(1.15);
-      spawnEnergyWave(0.75);
-      clickPulseBoost = 0.085;
-    }
-
-    // Trigger music smoothly on very first user click anywhere on screen
-    if (!hasInteractedOnce) {
-      hasInteractedOnce = true;
-      hideSoundHint();
-      if (!audioInitialized) {
-        startMusic();
-      }
-    }
+  window.addEventListener('pointerdown', (e) => {
+    const isHeart = Boolean(e.target.closest('#heart-hitbox'));
+    triggerHeartPulse(e.clientX, e.clientY, isHeart);
   });
 
-  // Keyboard accessibility for the interactive centerpiece heart
-  heartWrapper.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      updateHeartMetrics();
-      spawnHeartBurst(centerX, centerY, 20);
-      spawnEnergyWave(1.12);
-      clickPulseBoost = 0.085;
-      if (!hasInteractedOnce) {
-        hasInteractedOnce = true;
-        hideSoundHint();
-        if (!audioInitialized) startMusic();
+  if (heartHitbox) {
+    heartHitbox.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const rect = heartHitbox.getBoundingClientRect();
+        triggerHeartPulse(rect.left + rect.width / 2, rect.top + rect.height / 2, true);
       }
-    }
-  });
-
-  /* ------------------------------------------------------------------------
-     11. Realistic Lub-Dub Heartbeat Curve
-     ------------------------------------------------------------------------ */
-  let beatClock = 0;
-  let lastBeatPhase = 0;
-  let clickPulseBoost = 0;
-
-  function computeHeartbeatScale(phase, audioGlow) {
-    if (prefersReducedMotion) return 1;
-
-    // Lub (primary peak) centered around phase ~0.09
-    const lub = Math.exp(-Math.pow((phase - 0.09) / 0.048, 2)) * 0.088;
-    // Dub (secondary softer peak) centered around phase ~0.27
-    const dub = Math.exp(-Math.pow((phase - 0.27) / 0.056, 2)) * 0.048;
-
-    return 1 + lub + dub + audioGlow * 0.045 + clickPulseBoost;
+    });
   }
 
   /* ------------------------------------------------------------------------
-     12. Main 60fps Animation Loop
+     7. Lub-Dub Heartbeat Curve & Main 60fps Loop
      ------------------------------------------------------------------------ */
-  let rafId = null;
-  let lastFrameTime = performance.now();
+  const BEAT_CYCLE_SECONDS = 1.48;
   let elapsed = 0;
+  let lastTime = performance.now();
+  let rafId = null;
   let isPaused = false;
 
-  function updateAndDraw(now) {
-    if (isPaused) return;
+  function computeHeartbeat(t) {
+    if (prefersReducedMotion) return 0;
+    const phase = (t % BEAT_CYCLE_SECONDS) / BEAT_CYCLE_SECONDS;
+    const lub = Math.exp(-Math.pow((phase - 0.09) / 0.05, 2)) * 0.085;
+    const dub = Math.exp(-Math.pow((phase - 0.27) / 0.058, 2)) * 0.048;
+    return lub + dub;
+  }
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
-    lastFrameTime = now;
+  function animate(now) {
+    if (isPaused) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
     elapsed += dt;
 
-    // Decay extra click pulse smoothly
+    // Smooth click pulse decay
     if (clickPulseBoost > 0.0005) {
-      clickPulseBoost *= Math.pow(0.04, dt);
+      clickPulseBoost *= Math.pow(0.035, dt);
     } else {
       clickPulseBoost = 0;
     }
 
-    // Audio energy & synchronized lub-dub heartbeat
-    const audioGlow = sampleAudioEnergy(elapsed);
-    const beatSpeedMultiplier = 1 + audioGlow * 0.14;
-    beatClock = (beatClock + dt * beatSpeedMultiplier) % BEAT_CYCLE_SECONDS;
-    const phase = beatClock / BEAT_CYCLE_SECONDS;
+    const beat = computeHeartbeat(elapsed) + clickPulseBoost;
 
-    // Trigger outer heart energy waves right at the exact start of lub & dub
-    if (lastBeatPhase > phase || (lastBeatPhase < 0.03 && phase >= 0.03)) {
-      spawnEnergyWave(1.0 + audioGlow * 0.22);
-    }
-    if (lastBeatPhase < 0.21 && phase >= 0.21) {
-      spawnEnergyWave(0.62 + audioGlow * 0.15);
-    }
-    lastBeatPhase = phase;
+    // Smooth inertial pointer tracking for 3D parallax
+    const targetX = pointer.active ? pointer.nx : 0;
+    const targetY = pointer.active ? pointer.ny : 0;
+    const ease = 1 - Math.pow(0.06, dt);
+    pointer.smoothX += (targetX - pointer.smoothX) * ease;
+    pointer.smoothY += (targetY - pointer.smoothY) * ease;
 
-    const beatScale = computeHeartbeatScale(phase, audioGlow);
-    rootStyle.setProperty('--beat-scale', beatScale.toFixed(4));
-    rootStyle.setProperty('--audio-glow', audioGlow.toFixed(3));
+    // --- Render Three.js 3D Crystal Heart & Cosmic Scene ---
+    if (webglReady) {
+      const idleSwayY = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.52) * 0.19;
+      const idleSwayX = prefersReducedMotion ? 0 : Math.cos(elapsed * 0.38) * 0.055;
+      const idleFloatY = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.95) * 0.055;
 
-    // Clear full canvas
-    ctx.clearRect(0, 0, width, height);
+      // Heart tilts smoothly toward cursor with gentle idle hover motion
+      heartPivot.rotation.y = idleSwayY + pointer.smoothX * 0.48;
+      heartPivot.rotation.x = idleSwayX + pointer.smoothY * 0.28;
 
-    // 1. Background Stardust (delicate drifting & twinkling)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < stardust.length; i++) {
-      const p = stardust[i];
+      const baseScale = camera.aspect < 0.72 ? 0.88 : 0.92;
+      heartPivot.scale.setScalar(baseScale * (1 + beat));
+      heartPivot.position.y =
+        (camera.aspect < 0.72 ? 0.62 : camera.aspect < 1.1 ? 0.6 : 0.58) + idleFloatY;
+
+      // Suspended liquid-gold "A" floats with deeper subtle parallax + gentle spin glint
+      letterGroup.rotation.y =
+        (prefersReducedMotion ? 0 : Math.sin(elapsed * 0.78) * 0.22) + pointer.smoothX * 0.32;
+      letterGroup.rotation.x = pointer.smoothY * 0.16;
+      letterGroup.position.x = -pointer.smoothX * 0.08;
+      letterGroup.position.y =
+        0.04 + (prefersReducedMotion ? 0 : Math.sin(elapsed * 1.15 + 0.6) * 0.025) + pointer.smoothY * 0.05;
+
+      // Dynamic internal & rim light pulse matching the heartbeat
+      innerLight.intensity = 4.0 + beat * 24;
+      pinkRimLight.intensity = 4.2 + beat * 16;
+      goldAuraSprite.scale.setScalar(2.45 + beat * 4.5);
+      goldAuraSprite.material.opacity = 0.78 + beat * 1.3;
+      crystalEdgeMat.opacity = 0.24 + beat * 1.1;
+      crystalFrontMat.opacity = 0.32 + beat * 0.35;
+
+      // Slowly rotate volumetric pink/magenta light rays behind the heart
       if (!prefersReducedMotion) {
-        p.y -= p.speedY * dt;
-        p.x += p.speedX * dt;
-        if (p.y < -25) {
-          p.y = height + rand(10, 40);
-          p.x = rand(0, width);
-        }
-        if (p.x < -20) p.x = width + 20;
-        if (p.x > width + 20) p.x = -20;
+        rayPlaneA.rotation.z = elapsed * 0.045;
+        rayPlaneB.rotation.z = -elapsed * 0.032;
+        rayPlaneA.scale.setScalar(1 + beat * 1.3);
+        rayPlaneB.scale.setScalar(1 + beat * 1.8);
+        rayPlaneA.material.opacity = 0.7 + beat * 1.15;
+        rayPlaneB.material.opacity = 0.58 + beat * 1.25;
+        starField.rotation.z = elapsed * 0.008;
       }
 
-      const twinkle = 0.55 + 0.45 * Math.sin(elapsed * p.twinkleSpeed + p.phase);
-      const alpha = p.baseAlpha * twinkle * (0.9 + audioGlow * 0.3);
-      ctx.globalAlpha = Math.min(1, alpha);
-      const sprite = orbSprites[p.spriteIndex];
-      ctx.drawImage(sprite, p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
-    }
-    ctx.restore();
+      // Gentle camera parallax depth
+      camera.position.x = pointer.smoothX * 0.35;
+      camera.position.y = -pointer.smoothY * 0.18;
+      camera.lookAt(0, 0, 0);
 
-    // 2. Floating Glowing Mini Hearts drifting upward
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < ambientHearts.length; i++) {
-      const h = ambientHearts[i];
-      if (!prefersReducedMotion) {
-        h.y -= h.speedY * dt;
-        h.rot += h.rotSpeed * dt;
-        if (h.y < -50) {
-          ambientHearts[i] = createAmbientHeart(false);
+      // Drift golden bokeh upward smoothly
+      if (!prefersReducedMotion && bokehGold && goldBokehData) {
+        const arr = bokehGold.geometry.attributes.position.array;
+        for (let i = 0; i < goldBokehData.length; i++) {
+          const d = goldBokehData[i];
+          d.y += d.speed * dt;
+          if (d.y > 4.6) d.y = -4.2;
+          arr[i * 3] = d.baseX + Math.sin(elapsed * d.swayFreq + d.phase) * d.swayAmp;
+          arr[i * 3 + 1] = d.y;
+        }
+        bokehGold.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // Drift pink cosmic dust upward smoothly
+      if (!prefersReducedMotion && bokehPink && pinkBokehData) {
+        const arr = bokehPink.geometry.attributes.position.array;
+        for (let i = 0; i < pinkBokehData.length; i++) {
+          const d = pinkBokehData[i];
+          d.y += d.speed * dt;
+          if (d.y > 4.8) d.y = -4.5;
+          arr[i * 3] = d.baseX + Math.cos(elapsed * d.swayFreq + d.phase) * d.swayAmp;
+          arr[i * 3 + 1] = d.y;
+        }
+        bokehPink.geometry.attributes.position.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // --- Render 2D Interactive Overlay Canvas ---
+    fxCtx.clearRect(0, 0, viewW, viewH);
+
+    // Fallback ambient bokeh if WebGL is unavailable
+    if (!webglReady) {
+      ensureFallbackDust();
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < fallbackDust.length; i++) {
+        const p = fallbackDust[i];
+        if (!prefersReducedMotion) {
+          p.y -= p.speed * dt;
+          if (p.y < -30) {
+            p.y = viewH + 25;
+            p.x = rand(0, viewW);
+          }
+        }
+        fxCtx.globalAlpha = 0.45 + 0.35 * Math.sin(elapsed * 1.6 + p.phase);
+        fxCtx.drawImage(p.sprite, p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+      }
+      fxCtx.restore();
+    }
+
+    // Expanding shock rings on click/tap
+    if (shockRings.length > 0) {
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      for (let i = shockRings.length - 1; i >= 0; i--) {
+        const r = shockRings[i];
+        r.life += dt;
+        const t = r.life / r.maxLife;
+        if (t >= 1) {
+          shockRings.splice(i, 1);
           continue;
         }
+        const eased = 1 - Math.pow(1 - t, 3);
+        const radius = r.radius + (r.maxRadius - r.radius) * eased;
+        fxCtx.globalAlpha = (1 - t) * 0.52;
+        fxCtx.strokeStyle = r.color;
+        fxCtx.lineWidth = 2.4 * (1 - t * 0.65);
+        fxCtx.beginPath();
+        fxCtx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        fxCtx.stroke();
       }
-
-      const swayX = Math.sin(elapsed * h.swayFreq + h.phase) * h.swayAmp;
-      // Smooth fade-in near bottom edge & fade-out near top edge
-      const bottomFade = Math.min(1, (height - h.y + 30) / 140);
-      const topFade = Math.min(1, (h.y + 20) / 140);
-      const alpha = Math.max(0, h.alpha * Math.min(bottomFade, topFade));
-
-      ctx.save();
-      ctx.globalAlpha = alpha * (0.92 + audioGlow * 0.25);
-      ctx.translate(h.x + swayX, h.y);
-      ctx.rotate(Math.sin(h.rot) * 0.22);
-      const sprite = heartSprites[h.spriteIndex];
-      ctx.drawImage(sprite, -h.size * 0.5, -h.size * 0.5, h.size, h.size);
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // 3. Expanding Heart-Shaped Energy Waves emanating behind the centerpiece
-    if (energyWaves.length > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = energyWaves.length - 1; i >= 0; i--) {
-        const w = energyWaves[i];
-        w.life += dt;
-        const progress = w.life / w.duration;
-        if (progress >= 1) {
-          energyWaves.splice(i, 1);
-          continue;
-        }
-
-        // Smooth cubic ease-out expansion
-        const eased = 1 - Math.pow(1 - progress, 3);
-        const currentScale = w.scale + (w.maxScale - w.scale) * eased;
-        const currentAlpha = w.alpha * Math.pow(1 - progress, 1.85);
-
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.strokeStyle = w.color;
-        ctx.globalAlpha = currentAlpha;
-        ctx.lineWidth = w.lineWidth * (1 - progress * 0.55);
-        traceHeartPath(ctx, heartBaseSize * currentScale);
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.restore();
+      fxCtx.restore();
     }
 
-    // 4. Interactive Cursor / Touch Sparkle Trail
-    if (trailSparkles.length > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = trailSparkles.length - 1; i >= 0; i--) {
-        const s = trailSparkles[i];
+    // Cursor / touch sparkle light trail
+    if (trailParticles.length > 0) {
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      for (let i = trailParticles.length - 1; i >= 0; i--) {
+        const s = trailParticles[i];
         s.life += dt;
         if (s.life >= s.maxLife) {
-          trailSparkles.splice(i, 1);
+          trailParticles.splice(i, 1);
           continue;
         }
-
         const t = s.life / s.maxLife;
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         s.vx *= 0.94;
         s.vy *= 0.94;
-        s.rotation += s.rotSpeed * dt;
-
+        s.rot += s.rotSpeed * dt;
         const size = s.size * (1 - t * 0.45);
-        ctx.save();
-        ctx.globalAlpha = Math.pow(1 - t, 1.45);
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.rotation);
-        const sprite = s.isOrb ? orbSprites[s.spriteIndex] : sparkleSprites[s.spriteIndex];
-        ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
-        ctx.restore();
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.pow(1 - t, 1.45);
+        fxCtx.translate(s.x, s.y);
+        fxCtx.rotate(s.rot);
+        fxCtx.drawImage(s.isOrb ? s.orb : s.sprite, -size * 0.5, -size * 0.5, size, size);
+        fxCtx.restore();
       }
-      ctx.restore();
+      fxCtx.restore();
     }
 
-    // 5. Click / Tap Heart Burst Particles
+    // Click / tap glowing heart burst particles
     if (burstParticles.length > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
       for (let i = burstParticles.length - 1; i >= 0; i--) {
         const b = burstParticles[i];
         b.life += dt;
@@ -761,40 +1135,35 @@
           burstParticles.splice(i, 1);
           continue;
         }
-
         const t = b.life / b.maxLife;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
-        // Soft drag + gentle upward buoyancy
-        const damping = Math.pow(0.24, dt);
-        b.vx *= damping;
-        b.vy = b.vy * damping - 34 * dt;
-        b.rotation += b.rotSpeed * dt;
-
-        const scalePop = t < 0.14 ? 0.55 + (t / 0.14) * 0.55 : 1.1 - t * 0.35;
-        const size = b.size * scalePop;
-
-        ctx.save();
-        ctx.globalAlpha = Math.pow(1 - t, 1.35);
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.rotation);
-        const sprite = b.type === 'heart' ? heartSprites[b.spriteIndex] : sparkleSprites[b.spriteIndex];
-        ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
-        ctx.restore();
+        const drag = Math.pow(0.24, dt);
+        b.vx *= drag;
+        b.vy = b.vy * drag - 38 * dt;
+        b.rot += b.rotSpeed * dt;
+        const pop = t < 0.14 ? 0.55 + (t / 0.14) * 0.55 : 1.1 - t * 0.35;
+        const size = b.size * pop;
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.pow(1 - t, 1.32);
+        fxCtx.translate(b.x, b.y);
+        fxCtx.rotate(b.rot);
+        fxCtx.drawImage(b.sprite, -size * 0.5, -size * 0.5, size, size);
+        fxCtx.restore();
       }
-      ctx.restore();
+      fxCtx.restore();
     }
 
-    rafId = requestAnimationFrame(updateAndDraw);
+    rafId = requestAnimationFrame(animate);
   }
 
   /* ------------------------------------------------------------------------
-     13. Lifecycle Events (Resize, Visibility, Reduced Motion)
+     8. Lifecycle Events (Resize, Visibility, Reduced Motion)
      ------------------------------------------------------------------------ */
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resizeCanvas, 60);
+    resizeTimer = setTimeout(resizeAll, 60);
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -804,33 +1173,28 @@
       rafId = null;
     } else {
       isPaused = false;
-      lastFrameTime = performance.now();
-      rafId = requestAnimationFrame(updateAndDraw);
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(animate);
     }
   });
 
-  motionQuery.addEventListener('change', (event) => {
-    prefersReducedMotion = event.matches;
+  motionQuery.addEventListener('change', (e) => {
+    prefersReducedMotion = e.matches;
     if (prefersReducedMotion) {
-      energyWaves.length = 0;
-      trailSparkles.length = 0;
+      trailParticles.length = 0;
       burstParticles.length = 0;
-      rootStyle.setProperty('--beat-scale', '1');
+      shockRings.length = 0;
     }
-    rebalanceAmbientParticles();
   });
 
   /* ------------------------------------------------------------------------
-     14. Initialize & Launch
+     9. Initialize & Launch
      ------------------------------------------------------------------------ */
-  resizeCanvas();
-  setButtonUI(false);
+  webglReady = initThreeScene();
+  if (!webglReady && fallbackNotice) {
+    fallbackNotice.hidden = false;
+  }
 
-  // Start the first subtle heartbeat ripple after a brief breath
-  setTimeout(() => {
-    updateHeartMetrics();
-    spawnEnergyWave(0.95);
-  }, 240);
-
-  rafId = requestAnimationFrame(updateAndDraw);
+  resizeAll();
+  rafId = requestAnimationFrame(animate);
 })();

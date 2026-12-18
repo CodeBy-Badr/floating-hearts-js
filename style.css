@@ -1,22 +1,18 @@
 /* ==========================================================================
-   Design Tokens & Theme Palette
-   Pitch-black background with vibrant neon rose/pink luminescence
+   Design Tokens — Deep Cosmic Space, Neon Rose & Liquid Silver/Gold
    ========================================================================== */
 :root {
-  --bg-pitch: #050505;
-  --pink-core: #ff0a78;
-  --pink-bright: #ff4d94;
-  --pink-soft: #ff80b3;
-  --pink-blush: #ffb3d1;
-  --white-tint: #fff2f7;
+  --bg-cosmos: #040308;
+  --pink-neon: #ff1e8a;
+  --pink-magenta: #d91c7d;
+  --pink-soft: #ff85c0;
+  --gold-glow: #ffcf6e;
+  --silver-bright: #f4f7fc;
+  --silver-mid: #c6cede;
+  --silver-deep: #8e99b2;
 
-  /* Fluid sizing for the centerpiece heart */
-  --heart-size: clamp(190px, 34vmin, 310px);
-  --heart-gap: clamp(16px, 2.8vmin, 30px);
-
-  /* Dynamic reactive variables updated at 60fps from script.js */
-  --audio-glow: 0;
-  --beat-scale: 1;
+  /* Vertical placement keeping typography gracefully below the 3D crystal heart */
+  --text-top: 68%;
 }
 
 /* ==========================================================================
@@ -35,8 +31,8 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-pitch);
-  color: var(--white-tint);
+  background-color: var(--bg-cosmos);
+  color: var(--silver-bright);
   font-family: 'Cormorant Garamond', Georgia, serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -46,9 +42,39 @@ body {
 }
 
 /* ==========================================================================
-   Full-Viewport Background Canvas & Atmospheric Vignette
+   Layered Deep Cosmic Backdrop & Volumetric Haze
    ========================================================================== */
-#scene-canvas {
+.cosmic-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      rgba(255, 30, 138, 0.2) 0%,
+      rgba(138, 22, 92, 0.14) 24%,
+      rgba(36, 12, 48, 0.12) 46%,
+      rgba(4, 3, 8, 0) 70%
+    ),
+    radial-gradient(
+      ellipse at 28% 36%,
+      rgba(120, 32, 118, 0.16) 0%,
+      rgba(4, 3, 8, 0) 52%
+    ),
+    radial-gradient(
+      ellipse at 74% 58%,
+      rgba(255, 168, 72, 0.08) 0%,
+      rgba(4, 3, 8, 0) 48%
+    ),
+    linear-gradient(180deg, #06030d 0%, #040308 50%, #050209 100%);
+}
+
+/* ==========================================================================
+   Full-Viewport WebGL & Interactive 2D Particle Canvases
+   ========================================================================== */
+#webgl-canvas,
+#fx-canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -56,432 +82,259 @@ body {
   width: 100dvw;
   height: 100dvh;
   display: block;
-  z-index: 0;
-  pointer-events: none;
 }
 
-.ambient-vignette {
-  position: fixed;
-  inset: 0;
+#webgl-canvas {
   z-index: 1;
+  cursor: pointer;
+}
+
+#fx-canvas {
+  z-index: 3;
   pointer-events: none;
-  background:
-    radial-gradient(
-      circle at 50% 50%,
-      rgba(255, 10, 120, 0.14) 0%,
-      rgba(255, 10, 120, 0.05) 26%,
-      rgba(5, 5, 5, 0) 58%
-    ),
-    radial-gradient(
-      ellipse at 50% 50%,
-      rgba(5, 5, 5, 0) 45%,
-      rgba(5, 5, 5, 0.85) 100%
-    );
 }
 
 /* ==========================================================================
-   Main Stage
+   Overlay UI & Heart Accessibility Hitbox
    ========================================================================== */
-.stage {
+.overlay {
   position: fixed;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
   pointer-events: none;
 }
 
-/* ==========================================================================
-   Centerpiece Heart — Locked at Exact Viewport Center (50%, 50%)
-   ========================================================================== */
-.heart-wrapper {
+.heart-hitbox {
   position: absolute;
-  top: 50%;
+  top: 38%;
   left: 50%;
-  width: var(--heart-size);
-  height: calc(var(--heart-size) * 0.92);
+  width: clamp(190px, 38vmin, 360px);
+  height: clamp(180px, 35vmin, 330px);
   transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+  border-radius: 50%;
   pointer-events: auto;
+  cursor: pointer;
   outline: none;
-  border-radius: 50%;
 }
 
-/* Subtle accessible keyboard focus ring */
-.heart-wrapper:focus-visible {
-  box-shadow: 0 0 0 3px rgba(255, 179, 209, 0.7), 0 0 28px rgba(255, 10, 120, 0.55);
-}
-
-/* Ambient pulsing neon aura behind the sculpted heart */
-.heart-aura {
-  position: absolute;
-  inset: -26%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 48%,
-    rgba(255, 10, 120, 0.58) 0%,
-    rgba(255, 77, 148, 0.28) 32%,
-    rgba(255, 128, 179, 0.08) 54%,
-    rgba(5, 5, 5, 0) 72%
-  );
-  filter: blur(22px);
-  opacity: calc(0.68 + var(--audio-glow) * 0.32);
-  transform: scale(calc(0.96 + (var(--beat-scale) - 1) * 1.45 + var(--audio-glow) * 0.14));
-  will-change: transform, opacity;
-  pointer-events: none;
-}
-
-/* Animated heart container synced on compositor via transform */
-.heart-beat {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  transform: scale(var(--beat-scale));
-  transform-origin: center center;
-  will-change: transform;
-  /* Layered 3D neon rose drop shadow */
-  filter:
-    drop-shadow(0 0 18px rgba(255, 10, 120, 0.78))
-    drop-shadow(0 0 42px rgba(255, 77, 148, 0.52))
-    drop-shadow(0 18px 36px rgba(0, 0, 0, 0.85));
-}
-
-.heart-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  display: block;
-}
-
-/* Crisp glowing uppercase letter "A" centered inside the heart cavity */
-.heart-letter {
-  position: absolute;
-  /* Optical centering inside the heart's widest belly (slightly above geometric bottom) */
-  top: 47%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-weight: 700;
-  font-size: calc(var(--heart-size) * 0.38);
-  line-height: 1;
-  letter-spacing: 0.02em;
-  color: #fff6fa;
-  text-shadow:
-    0 0 8px rgba(255, 255, 255, 0.95),
-    0 0 18px rgba(255, 179, 209, 0.92),
-    0 0 34px rgba(255, 77, 148, 0.88),
-    0 0 58px rgba(255, 10, 120, 0.72),
-    0 4px 10px rgba(74, 0, 32, 0.55);
-  pointer-events: none;
-  z-index: 2;
+.heart-hitbox:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 207, 110, 0.72), 0 0 28px rgba(255, 30, 138, 0.55);
 }
 
 /* ==========================================================================
-   Sequential Typography Directly Beneath the Heart
-   Anchored relative to center so the heart never shifts vertically
+   Romantic Typography Beneath the Crystal Heart
+   1. "I love you" — luxurious metallic silver calligraphy script
+   2. "and I still love you" — clean, glowing minimalist serif
    ========================================================================== */
 .love-text {
   position: absolute;
-  top: calc(50% + var(--heart-size) * 0.46 + var(--heart-gap));
+  top: var(--text-top);
   left: 50%;
   transform: translateX(-50%);
-  width: min(92vw, 680px);
+  width: min(92vw, 760px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(4px, 0.8vmin, 10px);
+  gap: clamp(2px, 0.55vmin, 8px);
   text-align: center;
   pointer-events: none;
 }
 
 .love-line {
-  font-family: 'Great Vibes', cursive;
-  font-weight: 400;
-  line-height: 1.18;
   will-change: opacity, transform;
 }
 
-/* Line 1: "I love you" — appears smoothly first */
+/* Line 1: Metallic silver hand-lettered calligraphy */
 .line-one {
-  font-size: clamp(2.4rem, 7.2vmin, 4.4rem);
-  color: #ffe3ef;
-  letter-spacing: 0.02em;
-  text-shadow:
-    0 0 10px rgba(255, 255, 255, 0.65),
-    0 0 22px rgba(255, 128, 179, 0.82),
-    0 0 42px rgba(255, 77, 148, 0.68),
-    0 0 70px rgba(255, 10, 120, 0.52);
-
-  /* Final visible state by default for reduced-motion safety */
+  font-family: 'Great Vibes', cursive;
+  font-weight: 400;
+  font-size: clamp(2.75rem, 8.2vmin, 5.15rem);
+  line-height: 1.15;
+  letter-spacing: 0.015em;
   opacity: 1;
   transform: translateY(0);
+  /* Subtle ambient cosmic silver-pink glow */
+  filter:
+    drop-shadow(0 0 12px rgba(255, 255, 255, 0.34))
+    drop-shadow(0 0 28px rgba(255, 133, 192, 0.28))
+    drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85));
 }
 
-/* Line 2: "and i still love you" — revealed after 2.3s dramatic pause with softer glow */
-.line-two {
-  font-size: clamp(1.75rem, 5vmin, 3.05rem);
-  color: #ffc8de;
-  letter-spacing: 0.025em;
-  text-shadow:
-    0 0 8px rgba(255, 179, 209, 0.62),
-    0 0 20px rgba(255, 77, 148, 0.5),
-    0 0 38px rgba(255, 10, 120, 0.34);
+/* Liquid metallic silver gradient ink with subtle animated sheen */
+.silver-shimmer {
+  display: inline-block;
+  padding: 0 0.14em; /* Prevents calligraphic swashes from clipping */
+  background: linear-gradient(
+    120deg,
+    #9aa4bc 0%,
+    #e8eef8 22%,
+    #ffffff 38%,
+    #b7c0d4 54%,
+    #f6f8fc 72%,
+    #8f9ab4 88%,
+    #e6ecf6 100%
+  );
+  background-size: 220% 100%;
+  background-position: 50% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
 
-  /* Final visible state by default for reduced-motion safety */
+/* Fallback if background-clip: text is unsupported */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .silver-shimmer {
+    color: var(--silver-bright);
+    background: none;
+  }
+}
+
+/* Line 2: Clean, glowing minimalist serif */
+.line-two {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.15rem, 2.95vmin, 1.9rem);
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  color: rgba(242, 236, 245, 0.92);
+  text-shadow:
+    0 0 10px rgba(255, 255, 255, 0.42),
+    0 0 24px rgba(255, 133, 192, 0.34),
+    0 0 42px rgba(217, 28, 125, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.8);
   opacity: 0.92;
   transform: translateY(0);
 }
 
-/* Opt in to the dramatic sequential reveal animation when motion is allowed */
+/* Smooth sequential fade-in animation (respecting prefers-reduced-motion) */
 @media (prefers-reduced-motion: no-preference) {
   .line-one {
     opacity: 0;
     transform: translateY(20px);
-    animation:
-      revealLineOne 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.7s forwards,
-      neonBreatheStrong 4.2s ease-in-out 2.2s infinite;
+    animation: revealSilver 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
   }
 
-  /* Line 1 finishes at 0.7s + 1.45s = 2.15s.
-     Line 2 begins at 4.45s -> exact 2.3s dramatic pause! */
+  .silver-shimmer {
+    animation: silverSheen 7.5s ease-in-out 2.2s infinite;
+  }
+
   .line-two {
     opacity: 0;
-    transform: translateY(18px);
-    animation:
-      revealLineTwo 1.55s cubic-bezier(0.22, 1, 0.36, 1) 4.45s forwards,
-      neonBreatheSoft 4.6s ease-in-out 6.1s infinite;
+    transform: translateY(16px);
+    animation: revealSerif 1.65s cubic-bezier(0.22, 1, 0.36, 1) 2.55s forwards;
   }
 }
 
-@keyframes revealLineOne {
+@keyframes revealSilver {
   0% {
     opacity: 0;
-    transform: translateY(22px) scale(0.96);
-    filter: blur(4px);
+    transform: translateY(22px) scale(0.97);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
-@keyframes revealLineTwo {
+@keyframes revealSerif {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.97);
-    filter: blur(4px);
+    transform: translateY(16px);
   }
   100% {
     opacity: 0.92;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
+    transform: translateY(0);
   }
 }
 
-@keyframes neonBreatheStrong {
+@keyframes silverSheen {
   0%, 100% {
-    opacity: 0.96;
+    background-position: 0% 50%;
   }
   50% {
-    opacity: 1;
-  }
-}
-
-@keyframes neonBreatheSoft {
-  0%, 100% {
-    opacity: 0.84;
-  }
-  50% {
-    opacity: 0.96;
+    background-position: 100% 50%;
   }
 }
 
 /* ==========================================================================
-   Subtle Sound Cue (Bottom-Left / Bottom-Center on Mobile)
+   Subtle Interaction Hint
    ========================================================================== */
-.sound-hint {
+.interaction-hint {
   position: fixed;
-  bottom: max(22px, env(safe-area-inset-bottom, 22px));
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(255, 179, 209, 0.72);
-  text-shadow: 0 0 12px rgba(255, 10, 120, 0.55);
+  color: rgba(232, 220, 238, 0.52);
+  text-shadow: 0 0 12px rgba(255, 30, 138, 0.4);
   white-space: nowrap;
   pointer-events: none;
-  transition: opacity 0.7s ease, transform 0.7s ease;
+  transition: opacity 0.8s ease, transform 0.8s ease;
 }
 
-.sound-hint.is-hidden {
+.interaction-hint.is-hidden {
   opacity: 0;
   transform: translateX(-50%) translateY(8px);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .sound-hint:not(.is-hidden) {
-    animation: hintPulse 2.8s ease-in-out infinite;
-  }
-}
-
-@keyframes hintPulse {
-  0%, 100% {
-    opacity: 0.42;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-/* ==========================================================================
-   Floating Minimalist Neon Pink Mute / Unmute Button (Bottom-Right)
-   ========================================================================== */
-.audio-toggle {
+/* WebGL Fallback Notice */
+.webgl-fallback {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right, 20px));
-  bottom: max(20px, env(safe-area-inset-bottom, 20px));
-  z-index: 20;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 128, 179, 0.48);
-  background: rgba(18, 4, 12, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--pink-blush);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  pointer-events: auto;
-  outline: none;
-  box-shadow:
-    0 0 14px rgba(255, 10, 120, 0.35),
-    inset 0 0 12px rgba(255, 77, 148, 0.16);
-  transition:
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    color 0.25s ease;
-}
-
-.audio-toggle:hover {
-  color: #fff6fa;
-  border-color: rgba(255, 179, 209, 0.85);
-  transform: scale(1.07);
-  box-shadow:
-    0 0 22px rgba(255, 10, 120, 0.62),
-    inset 0 0 16px rgba(255, 77, 148, 0.28);
-}
-
-.audio-toggle:active {
-  transform: scale(0.95);
-}
-
-.audio-toggle:focus-visible {
-  box-shadow:
-    0 0 0 3px rgba(255, 179, 209, 0.78),
-    0 0 22px rgba(255, 10, 120, 0.62);
-}
-
-/* Pulse glow ring when music is actively playing */
-.audio-toggle.is-playing {
-  border-color: rgba(255, 77, 148, 0.85);
-  color: #ffe6f0;
-  box-shadow:
-    0 0 20px rgba(255, 10, 120, 0.65),
-    0 0 38px rgba(255, 77, 148, 0.32),
-    inset 0 0 14px rgba(255, 128, 179, 0.26);
-}
-
-.audio-icon {
-  width: 21px;
-  height: 21px;
-  display: block;
-  filter: drop-shadow(0 0 6px rgba(255, 77, 148, 0.7));
-}
-
-/* Toggle speaker SVG icons strictly by playback state */
-.audio-toggle .icon-sound-on {
-  display: none;
-}
-
-.audio-toggle .icon-sound-off {
-  display: block;
-}
-
-.audio-toggle.is-playing .icon-sound-on {
-  display: block;
-}
-
-.audio-toggle.is-playing .icon-sound-off {
-  display: none;
-}
-
-/* Subtle animated sound waves inside the icon when playing */
-@media (prefers-reduced-motion: no-preference) {
-  .audio-toggle.is-playing .wave-1 {
-    animation: soundWave 1.4s ease-in-out infinite;
-  }
-
-  .audio-toggle.is-playing .wave-2 {
-    animation: soundWave 1.4s ease-in-out 0.25s infinite;
-  }
-}
-
-@keyframes soundWave {
-  0%, 100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* Brief error shake/flash if music.mp3 isn't present */
-.audio-toggle.is-unavailable {
-  border-color: rgba(255, 128, 179, 0.35);
-  opacity: 0.72;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 0.72rem;
+  color: rgba(255, 220, 235, 0.82);
+  background: rgba(20, 8, 22, 0.72);
+  border: 1px solid rgba(255, 133, 192, 0.35);
 }
 
 /* ==========================================================================
-   Responsive Adjustments for Compact / Landscape Viewports
+   Responsive Adjustments
    ========================================================================== */
-@media (max-height: 540px) {
+@media (max-width: 520px) {
   :root {
-    --heart-size: clamp(130px, 38vmin, 195px);
-    --heart-gap: 10px;
+    --text-top: 66%;
   }
 
   .line-one {
-    font-size: clamp(1.85rem, 6.5vmin, 2.7rem);
+    font-size: clamp(2.55rem, 12.5vw, 3.6rem);
   }
 
   .line-two {
-    font-size: clamp(1.35rem, 4.6vmin, 1.95rem);
+    font-size: clamp(1rem, 4.2vw, 1.35rem);
+    letter-spacing: 0.1em;
   }
 
-  .sound-hint {
-    bottom: 12px;
-    font-size: 0.65rem;
+  .interaction-hint {
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-height: 540px) {
   :root {
-    --heart-size: clamp(180px, 52vw, 240px);
+    --text-top: 68%;
   }
 
-  .audio-toggle {
-    width: 44px;
-    height: 44px;
-    right: max(16px, env(safe-area-inset-right, 16px));
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  .line-one {
+    font-size: clamp(1.9rem, 7.2vmin, 2.75rem);
+  }
+
+  .line-two {
+    font-size: clamp(0.85rem, 2.8vmin, 1.15rem);
+  }
+
+  .interaction-hint {
+    display: none;
   }
 }
